@@ -1,0 +1,13 @@
+{
+  "name": "lepayimio-portal",
+  "version": "1.0.0",
+  "description": "Indice de servicios de lepayimio.es",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

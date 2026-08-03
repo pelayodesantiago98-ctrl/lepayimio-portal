@@ -1,0 +1,1138 @@
+/*
+ * Pantalla de inicio de lepayimio.es.
+ *
+ * Imita a la de un móvil: fondo, reloj arriba, rejilla de iconos y dock. Las
+ * etiquetas van siempre en blanco sobre el fondo, así que el fondo tiene que
+ * ser oscuro pase lo que pase — de ahí el velo que se le echa por encima a
+ * cualquier imagen que se ponga, que si no una foto clara dejaría los nombres
+ * ilegibles.
+ */
+
+:root {
+  --texto: #ffffff;
+  --texto-suave: rgba(255, 255, 255, 0.72);
+
+  /* Radio del icono. En iOS no es un redondeo normal sino una superelipse;
+     al 22.5% del lado la diferencia no se aprecia a este tamaño. */
+  --radio-icono: 22.5%;
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+/*
+ * El atributo `hidden` gana a cualquier display.
+ *
+ * El navegador lo aplica con `display: none`, pero desde su propia hoja de
+ * estilos, que pierde contra cualquier regla nuestra. Así que en cuanto un
+ * elemento oculto tiene su propio display —`.velo` es grid, `.hoja` es flex—,
+ * el `hidden` deja de servir para nada: el JavaScript lo pone, el elemento
+ * sigue visible y no hay forma de cerrarlo.
+ *
+ * Pasó exactamente eso: la ventana de gestión aparecía sola al entrar y el
+ * botón de cerrar no hacía nada.
+ */
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  color: var(--texto);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+
+  /* El degradado no es un respaldo temporal: es el fondo cuando no hay imagen,
+     y sigue debajo de ella cuando la hay, tapando los bordes si la foto no
+     cubre del todo. */
+  background:
+    radial-gradient(1200px 800px at 15% 0%, #3d3a8c 0%, transparent 60%),
+    radial-gradient(1000px 700px at 90% 15%, #1d5c8f 0%, transparent 55%),
+    radial-gradient(900px 900px at 50% 110%, #7b2f6b 0%, transparent 60%),
+    linear-gradient(170deg, #171a35 0%, #0d0f1f 100%);
+  background-attachment: fixed;
+}
+
+/* La imagen y su velo van en un pseudoelemento para no pelearse con el
+   degradado del body ni obligar a repetirlo. */
+body.con-fondo::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /*
+   * El velo va suave a propósito. Uno fuerte garantiza la legibilidad, pero
+   * deja cualquier fondo hecho un gris sucio, y entonces no merecía la pena
+   * poner una imagen. Se carga la mano solo arriba y abajo —donde caen el
+   * reloj y el dock— y el centro se deja casi limpio; el texto se defiende con
+   * su propia sombra, que oscurece los cuatro píxeles que lo rodean en vez de
+   * la pantalla entera.
+   */
+  background-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0.10) 38%, rgba(0, 0, 0, 0.12) 62%, rgba(0, 0, 0, 0.38) 100%),
+    var(--fondo);
+  background-size: cover;
+  /*
+   * El personaje ocupa el 63-90% del ancho de la imagen y el 78-100% del alto.
+   * Estas dos cifras son las que fijan el encuadre.
+   *
+   * Vertical (bottom): "cover" recorta por arriba en cuanto la pantalla es más
+   * apaisada que la imagen, así que anclar abajo deja intacta la franja donde
+   * está él y sacrifica cielo, que no le importa a nadie.
+   *
+   * Horizontal (86%): en un móvil solo se ve el 31% del ancho de una imagen
+   * apaisada. Pegarlo del todo a la derecha (100%) enseñaría del 69% al 100% y
+   * le cortaría el hombro izquierdo, porque empieza en el 63%.
+   *
+   * El porcentaje mueve la ventana, no al personaje: bajarlo lo desplaza hacia
+   * la derecha de la pantalla, que es donde se quiere para que el dock no se le
+   * eche encima. El margen es estrecho —por debajo del 85,6% se le corta la
+   * izquierda y por encima del 91% la derecha—, así que 86% es lo más a la
+   * derecha que admite sin perder nada. En pantallas apaisadas no hay recorte
+   * horizontal y este número les da igual.
+   */
+  background-position: 86% bottom;
+  background-repeat: no-repeat;
+}
+
+/* Con imagen detrás, la sombra del texto hace el trabajo que antes hacía el
+   velo: doble capa, una cerrada para el borde y otra abierta para separar del
+   fondo pase lo que pase por debajo. */
+body.con-fondo .reloj {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 18px rgba(0, 0, 0, 0.45);
+}
+
+body.con-fondo .nombre {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+
+/*
+ * Fondo claro. Lo decide el servidor midiendo el brillo de la imagen, así que
+ * esta clase aparece sola cuando toca.
+ *
+ * No basta con invertir el color del texto: el velo tiene que dejar de
+ * oscurecer —si no, apaga la imagen que se ha puesto— y el dock tiene que
+ * pasar de blanco translúcido a un cristal claro, porque el blanco sobre azul
+ * claro desaparece.
+ */
+body.fondo-claro {
+  --texto: #11243c;
+  --texto-suave: rgba(17, 36, 60, 0.68);
+  color-scheme: light;
+}
+
+body.fondo-claro::before {
+  /* Un velo mínimo y hacia arriba: sube el contraste en la zona del reloj sin
+     lavar la imagen entera. */
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.22) 100%),
+    var(--fondo);
+}
+
+body.fondo-claro .reloj { text-shadow: 0 1px 10px rgba(255, 255, 255, 0.6); }
+body.fondo-claro .nombre { text-shadow: 0 1px 3px rgba(255, 255, 255, 0.75); }
+
+body.fondo-claro .icono {
+  /* Sombra más marcada: sobre un fondo claro, la suave no despegaba el icono. */
+  box-shadow:
+    0 6px 18px rgba(17, 36, 60, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+body.fondo-claro .dock {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 22px rgba(17, 36, 60, 0.14);
+}
+
+body.fondo-claro .punto { background: #11243c; opacity: 0.55; }
+
+body.fondo-claro .app:focus-visible .icono {
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.8),
+    0 0 0 6px #11243c;
+}
+
+body.fondo-claro .volver,
+body.fondo-claro .vacio code {
+  color: var(--texto);
+  background: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Estructura ──────────────────────────────────────────────────────────── */
+
+.pantalla {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  padding: clamp(2.5rem, 9vh, 5rem) 1.25rem 1.25rem;
+  /* En un móvil con muesca, que nada se meta bajo la barra ni bajo el gesto. */
+  padding-top: max(clamp(2.5rem, 9vh, 5rem), env(safe-area-inset-top));
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* ── Cabecera: widget, reloj, widget ─────────────────────────────────────── */
+
+/*
+ * Tres columnas con el reloj en medio. Las laterales son 1fr para que midan lo
+ * mismo: si se dejaran a su ancho natural, el reloj se descentraría en cuanto
+ * un widget creciera —y el del tiempo crece cuando la temperatura pasa de un
+ * dígito a dos.
+ */
+.cabecera {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: clamp(0.75rem, 3vw, 2rem);
+  width: 100%;
+  max-width: 46rem;
+  margin-bottom: clamp(2rem, 7vh, 3.5rem);
+}
+
+/* Debajo de esto no caben tres cosas en fila: el reloj pasa arriba, ocupando
+   las dos columnas, y los widgets se reparten la de abajo. */
+@media (max-width: 34rem) {
+  .cabecera {
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .cabecera .reloj {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
+.widget {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 11rem;
+  aspect-ratio: 1;
+  padding: 0.9rem;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  /* El mismo cristal que el dock: los widgets de una pantalla de inicio son
+     de la misma familia que él, no cajas sueltas. */
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+body.fondo-claro .widget {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 20px rgba(17, 36, 60, 0.14);
+}
+
+/* ── Widget del tiempo ───────────────────────────────────────────────────── */
+
+.widget-clima {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.15rem;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+body.fondo-claro .widget-clima { text-shadow: none; }
+
+.clima-icono {
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-bottom: 0.15rem;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.25));
+}
+
+.clima-datos { display: flex; flex-direction: column; }
+
+.clima-grados {
+  font-size: 1.75rem;
+  font-weight: 350;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.clima-texto {
+  font-size: 0.82rem;
+  font-weight: 500;
+  /* Cabe "Chubascos de nieve" sin desmontar la caja. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.clima-extremos {
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-pie {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.75rem;
+  color: var(--texto-suave);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ── Widget de fotos ─────────────────────────────────────────────────────── */
+
+.widget-fotos { padding: 0; }
+
+.foto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  /* Fundido largo: es un marco de fotos, no un pase de diapositivas. */
+  transition: opacity 1.1s ease-in-out;
+}
+
+.foto-visible { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .foto { transition: none; }
+}
+
+/* ── Reloj ───────────────────────────────────────────────────────────────── */
+
+.reloj {
+  text-align: center;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.hora {
+  display: block;
+  /* Más contenido que cuando el reloj iba solo: ahora comparte fila con dos
+     widgets y pasarse de ancho los aplastaría. */
+  font-size: clamp(2.6rem, 8vw, 4.25rem);
+  font-weight: 250;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  /* Sin esto los dígitos bailan de ancho y el reloj se mueve cada minuto. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Apilado en móvil vuelve a tener la fila para él solo. */
+@media (max-width: 34rem) {
+  .hora { font-size: clamp(3.25rem, 15vw, 4.5rem); }
+}
+
+.fecha {
+  margin: 0.5rem 0 0;
+  color: var(--texto-suave);
+  font-size: 1rem;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+/* ── Rejilla de apps ─────────────────────────────────────────────────────── */
+
+/*
+ * Flex y no grid, aunque una rejilla de iconos pida rejilla a gritos.
+ *
+ * Con grid, las columnas están fijadas de antemano y una última fila a medias
+ * se queda pegada a la izquierda, con el hueco a la derecha. Con flex las filas
+ * se llenan y se centran solas, así que da igual cuántas apps haya: tres, cinco
+ * o siete quedan siempre centradas bajo el reloj.
+ *
+ * El ancho de cada app va fijo —no en porcentaje— para que el reparto por filas
+ * lo calcule el navegador y no dependa de acertar con una cuenta.
+ */
+.apps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: clamp(1.4rem, 4vh, 2.2rem) 0.75rem;
+  width: 100%;
+  /* Cuatro por fila: 4 x 5rem + 3 huecos de 0,75rem entran justos en 23rem. */
+  max-width: 23rem;
+  margin: 0 auto;
+}
+
+@media (min-width: 42rem) {
+  .apps {
+    max-width: 38rem;   /* seis por fila */
+    gap: 2.4rem 1.25rem;
+  }
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  /* Ancho fijo: es lo que permite que las filas se centren solas. */
+  flex: 0 0 5rem;
+  color: inherit;
+  text-decoration: none;
+  /* El toque se anima solo con transform: cambiar tamaños obligaría a
+     recalcular la rejilla en cada pulsación. */
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app:hover { transform: translateY(-3px); }
+
+.app:active {
+  transform: scale(0.9);
+  transition-duration: 0.08s;
+}
+
+.app:focus-visible {
+  outline: none;
+}
+
+.app:focus-visible .icono {
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.45),
+    0 0 0 6px #ffffff;
+}
+
+.icono {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(3.6rem, 16vw, 4.4rem);
+  aspect-ratio: 1;
+  border-radius: var(--radio-icono);
+  background: linear-gradient(160deg, var(--c1), var(--c2));
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* ── Iconos que son una imagen ───────────────────────────────────────────── */
+
+.icono-imagen {
+  /* Recorta la foto al squircle: sin esto, las esquinas se salen del redondeo. */
+  overflow: hidden;
+}
+
+/*
+ * La imagen no llena el icono: se queda dentro, con aire alrededor.
+ *
+ * A tamaño completo el motivo llegaba pegado a los bordes y se leía como una
+ * foto recortada en vez de como un icono. Los demás iconos de la pantalla son
+ * un dibujo al 55% sobre su degradado, así que dejar respirar a este lo pone
+ * en la misma familia — y de paso el degradado ámbar sigue viéndose, que es lo
+ * que le da color a la app en la rejilla.
+ *
+ * Se deja como variable porque el punto exacto depende de cuánto margen traiga
+ * ya la propia imagen, y así se ajusta sin tocar la regla.
+ */
+.icono-imagen {
+  --escala-imagen: 78%;
+}
+
+.icono-imagen img {
+  display: block;
+  width: var(--escala-imagen);
+  height: var(--escala-imagen);
+  /*
+   * contain y no cover: la imagen viene recortada al ras del dibujo y con el
+   * fondo quitado, así que lo que hay que hacer es encajarla entera dentro del
+   * icono. Con cover se le comería un lado.
+   */
+  object-fit: contain;
+  /*
+   * Nada de border-radius ni box-shadow: eso valía cuando la imagen era una
+   * foto rectangular y necesitaba parecer una miniatura. Sin fondo, un
+   * recuadro se vería flotando alrededor del dibujo. La sombra va con
+   * drop-shadow, que sigue la silueta real y no la caja.
+   */
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+/*
+ * El brillo del canto, por encima de la imagen.
+ *
+ * El `inset` del box-shadow se pinta sobre el fondo pero DEBAJO del contenido,
+ * así que con una imagen opaca encima desaparecía y el icono perdía el relieve
+ * que tienen los demás. Repetirlo en un pseudoelemento lo devuelve al sitio, y
+ * de paso añade el reflejo diagonal que en los otros iconos da el degradado.
+ */
+.icono-imagen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 45%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  pointer-events: none;
+}
+
+.icono svg {
+  width: 55%;
+  height: 55%;
+  fill: #ffffff;
+  /* La sombra despega el glifo del degradado, que si no se funde con él. */
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+}
+
+.nombre {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+/* ── Puntos de página ────────────────────────────────────────────────────── */
+
+.puntos {
+  display: flex;
+  gap: 0.45rem;
+  justify-content: center;
+  /* Empuja el dock abajo del todo y deja el reloj y la rejilla arriba. */
+  margin: auto 0 1.1rem;
+  padding-top: 2rem;
+}
+
+.punto {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--texto);
+  border-radius: 50%;
+  opacity: 0.9;
+}
+
+/* ── Dock ────────────────────────────────────────────────────────────────── */
+
+.dock {
+  display: flex;
+  gap: 1.25rem;
+  padding: 0.85rem 1.1rem;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1.75rem;
+  /* El desenfoque es lo que hace que se lea como un dock y no como una caja
+     translúcida cualquiera; donde no esté soportado, el color de arriba ya
+     tiene opacidad suficiente para que se distinga igual. */
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+.dock .nombre {
+  /* En el dock el nombre sobra: son pocos y el icono ya los distingue. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Vacío y 404 ─────────────────────────────────────────────────────────── */
+
+.vacio {
+  max-width: 28rem;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.vacio code {
+  padding: 0.1rem 0.4rem;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 0.35rem;
+  font-size: 0.9em;
+}
+
+.volver {
+  display: inline-block;
+  padding: 0.6rem 1.3rem;
+  color: var(--texto);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.volver:hover { background: rgba(255, 255, 255, 0.24); }
+
+.pantalla-404 { justify-content: center; }
+.pantalla-404 .hora { font-size: clamp(3rem, 12vw, 4.5rem); font-weight: 300; }
+
+/* ── Cuenta: avatar, menú y hojas ────────────────────────────────────────── */
+
+.perfil {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 20;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  overflow: hidden;
+  color: var(--texto);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  font: 600 0.85rem/1 inherit;
+  cursor: pointer;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.avatar:hover { background: rgba(255, 255, 255, 0.28); transform: scale(1.05); }
+.avatar:active { transform: scale(0.95); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar .iniciales { letter-spacing: 0.02em; }
+
+.avatar.grande {
+  width: 4.5rem;
+  height: 4.5rem;
+  font-size: 1.3rem;
+  cursor: default;
+}
+
+body.fondo-claro .avatar {
+  background: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* ── El desplegable ──────────────────────────────────────────────────────── */
+
+.menu-perfil {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  min-width: 14rem;
+  padding: 0.35rem;
+  background: rgba(30, 34, 52, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1rem;
+  /* El mismo cristal que el dock: es la misma pantalla. */
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+  animation: menuEntra 0.16s ease-out;
+}
+
+@keyframes menuEntra {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+}
+
+body.fondo-claro .menu-perfil {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 14px 40px rgba(17, 36, 60, 0.22);
+}
+
+.menu-cabecera {
+  padding: 0.6rem 0.75rem 0.55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  margin-bottom: 0.3rem;
+}
+body.fondo-claro .menu-cabecera { border-bottom-color: rgba(17, 36, 60, 0.12); }
+
+.menu-hola { display: block; color: var(--texto-suave); font-size: 0.72rem; }
+.menu-quien { font-size: 0.98rem; font-weight: 600; }
+
+.menu-perfil button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  color: var(--texto);
+  background: none;
+  border: 0;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-perfil button:hover { background: rgba(255, 255, 255, 0.14); }
+body.fondo-claro .menu-perfil button:hover { background: rgba(17, 36, 60, 0.08); }
+
+.menu-perfil svg { width: 1.15rem; height: 1.15rem; fill: currentColor; flex: none; opacity: 0.85; }
+.menu-perfil hr { margin: 0.3rem 0.4rem; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+body.fondo-claro .menu-perfil hr { border-top-color: rgba(17, 36, 60, 0.12); }
+.menu-salir { color: #ff6b6b !important; }
+body.fondo-claro .menu-salir { color: #d92c20 !important; }
+
+/* ── Hojas de gestión ────────────────────────────────────────────────────── */
+
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(6, 12, 24, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.hoja {
+  display: flex;
+  flex-direction: column;
+  width: min(30rem, 100%);
+  max-height: 88dvh;
+  background: rgba(32, 37, 56, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1.5rem;
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  animation: menuEntra 0.2s ease-out;
+  overflow: hidden;
+}
+
+body.fondo-claro .hoja {
+  background: rgba(248, 251, 255, 0.95);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 24px 60px rgba(17, 36, 60, 0.28);
+}
+
+.hoja-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  /* Que no se encoja: es donde está el botón de cerrar y tiene que quedar
+     siempre a la vista, por largo que sea el contenido de debajo. */
+  flex: none;
+}
+body.fondo-claro .hoja-barra { border-bottom-color: rgba(17, 36, 60, 0.12); }
+
+.hoja-barra b { font-size: 1rem; }
+
+.cerrar {
+  padding: 0.3rem 0.2rem;
+  color: #0a84ff;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hoja-cuerpo {
+  padding: 1rem 1.1rem 1.3rem;
+  overflow-y: auto;
+  /* min-height:0 es lo que hace que el scroll funcione dentro de un flex: sin
+     él, el hijo se estira a su contenido y desborda la ventana en vez de
+     desplazarse por dentro. La gestión de usuario tiene cuatro bloques y en
+     una pantalla de móvil no cabe entera. */
+  flex: 1;
+  min-height: 0;
+  /* Inercia al desplazar en táctil. */
+  -webkit-overflow-scrolling: touch;
+}
+
+.grupo-titulo {
+  margin: 1.3rem 0 0.5rem;
+  color: var(--texto-suave);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.hoja-cuerpo > .grupo-titulo:first-child { margin-top: 0; }
+
+/* Los campos agrupados en un bloque con separadores finos: la forma de las
+   listas de ajustes de un móvil. */
+.grupo {
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 0.8rem;
+}
+body.fondo-claro .grupo { background: rgba(255, 255, 255, 0.65); }
+
+.grupo label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.1rem 0.85rem;
+}
+.grupo label + label { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+body.fondo-claro .grupo label + label { border-top-color: rgba(17, 36, 60, 0.10); }
+
+.grupo label span {
+  flex: 0 0 5.5rem;
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
+.grupo input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.7rem 0;
+  color: var(--texto);
+  background: none;
+  border: 0;
+  font: inherit;
+  /* 16px justos: por debajo, iOS hace zoom al enfocar el campo. */
+  font-size: 1rem;
+}
+.grupo input:focus { outline: none; }
+
+.foto-fila { display: flex; align-items: center; gap: 1rem; }
+
+.btn, .btn-suave, .btn-texto {
+  display: inline-block;
+  margin-top: 0.7rem;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn { color: #fff; background: #0a84ff; width: 100%; }
+.btn:hover { filter: brightness(1.1); }
+.btn:active { transform: scale(0.985); }
+
+/* El renombrado puede romper cosas si algo va mal: que no parezca un botón
+   más de guardar. */
+.btn-cuidado { background: #ff9f0a; color: #10203a; }
+
+.btn-suave {
+  color: var(--texto);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+body.fondo-claro .btn-suave {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(17, 36, 60, 0.12);
+}
+.btn-suave.bloque { display: block; text-align: center; }
+
+.btn-texto {
+  margin-left: 0.5rem;
+  padding: 0.6rem 0.4rem;
+  color: #ff6b6b;
+  background: none;
+}
+body.fondo-claro .btn-texto { color: #d92c20; }
+
+.nota {
+  margin: 0.5rem 0 0;
+  color: var(--texto-suave);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.aviso {
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.7rem;
+  font-size: 0.85rem;
+  /* Los partes de varios servicios llegan con saltos de línea. */
+  white-space: pre-line;
+}
+.aviso.bien { background: rgba(52, 199, 89, 0.22); }
+.aviso.mal { background: rgba(255, 69, 58, 0.24); }
+
+/* ── Rejilla de imágenes del widget ──────────────────────────────────────── */
+
+.rejilla-fotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.rejilla-fotos figure {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 1;
+  border-radius: 0.7rem;
+  overflow: hidden;
+}
+.rejilla-fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.rejilla-fotos button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  border: 0;
+  border-radius: 50%;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.rejilla-fotos button:hover { background: #d92c20; }
+
+/* ── Pantalla de entrada ─────────────────────────────────────────────────── */
+
+/* El fondo va muy desenfocado, como en un móvil bloqueado: se reconoce la
+   imagen pero deja claro que todavía no has pasado. */
+body.pantalla-login.con-fondo::before {
+  filter: blur(28px) saturate(115%);
+  /* El desenfoque come los bordes; ampliar un poco evita el marco claro. */
+  transform: scale(1.1);
+}
+
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 1.25rem;
+}
+
+.login-caja {
+  width: min(21rem, 100%);
+  padding: 2rem 1.6rem 1.6rem;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 1.75rem;
+  backdrop-filter: blur(30px) saturate(170%);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  animation: entrarCaja 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
+
+@keyframes entrarCaja {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+}
+
+body.fondo-claro .login-caja {
+  background: rgba(255, 255, 255, 0.45);
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 20px 50px rgba(17, 36, 60, 0.18);
+}
+
+.login-avatar {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 0.9rem;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+}
+.login-avatar svg { width: 2.6rem; height: 2.6rem; fill: var(--texto); opacity: 0.85; }
+
+.login-caja h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.login-sub {
+  margin: 0.2rem 0 1.4rem;
+  color: var(--texto-suave);
+  font-size: 0.88rem;
+}
+
+/*
+ * Los dos campos van pegados en un solo bloque redondeado, con una línea fina
+ * entre medias. Es la forma de las listas de ajustes de iOS y hace que se lean
+ * como una sola cosa —"tus credenciales"— en vez de como dos sueltas.
+ */
+.login-campos {
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 0.85rem;
+}
+
+body.fondo-claro .login-campos { background: rgba(255, 255, 255, 0.5); }
+
+.login-campos input {
+  display: block;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  color: var(--texto);
+  background: none;
+  border: 0;
+  font: inherit;
+  /* 16px justos: por debajo, iOS hace zoom al enfocar el campo. */
+  font-size: 1rem;
+}
+
+.login-campos input + input { border-top: 1px solid rgba(255, 255, 255, 0.16); }
+body.fondo-claro .login-campos input + input { border-top-color: rgba(17, 36, 60, 0.12); }
+
+.login-campos input::placeholder { color: var(--texto-suave); }
+.login-campos input:focus { outline: none; background: rgba(255, 255, 255, 0.1); }
+
+.login-error {
+  margin: 0.8rem 0 0;
+  padding: 0.55rem 0.8rem;
+  color: #fff;
+  background: rgba(230, 60, 80, 0.55);
+  border-radius: 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* Interruptor de iOS: una casilla de verdad debajo —para que funcione con
+   teclado y con lectores— y encima el dibujo del interruptor. */
+.login-confiar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.2rem;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.login-confiar input {
+  position: absolute;
+  opacity: 0;
+  width: 3.1rem;
+  height: 1.85rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.interruptor {
+  position: relative;
+  flex: none;
+  width: 3.1rem;
+  height: 1.85rem;
+  background: rgba(120, 120, 128, 0.5);
+  border-radius: 999px;
+  transition: background 0.25s ease;
+}
+
+.interruptor::after {
+  content: "";
+  position: absolute;
+  top: 0.16rem;
+  left: 0.16rem;
+  width: 1.53rem;
+  height: 1.53rem;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.login-confiar input:checked ~ .interruptor { background: #34c759; }
+.login-confiar input:checked ~ .interruptor::after { transform: translateX(1.25rem); }
+.login-confiar input:focus-visible ~ .interruptor { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7); }
+
+.login-nota {
+  margin: 0.45rem 0 0;
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.login-btn {
+  width: 100%;
+  margin-top: 1.3rem;
+  padding: 0.85rem;
+  color: #fff;
+  background: #0a84ff;
+  border: 0;
+  border-radius: 0.85rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.1s;
+}
+
+.login-btn:hover { filter: brightness(1.1); }
+.login-btn:active { transform: scale(0.98); }
+
+/* ── Animación de entrada ────────────────────────────────────────────────── */
+
+/*
+ * Lo que hace un móvil al desbloquearse: el fondo retrocede un poco y los
+ * iconos crecen desde pequeños, uno detrás de otro. El escalonado sale de la
+ * variable --i que el servidor pone en cada app, multiplicada por unos
+ * milisegundos; así el orden se respeta aunque cambie el número de apps.
+ *
+ * "backwards" es importante: sin él, cada elemento se ve un instante en su
+ * sitio antes de empezar a animarse, y el efecto se rompe.
+ */
+@keyframes entrarApp {
+  from { opacity: 0; transform: scale(0.35); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes entrarArriba {
+  from { opacity: 0; transform: translateY(-10px) scale(0.94); }
+}
+
+@keyframes alejarFondo {
+  from { transform: scale(1.14); }
+  to { transform: scale(1); }
+}
+
+body.entrando .app {
+  animation: entrarApp 0.52s cubic-bezier(0.2, 1.2, 0.3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms + 120ms);
+}
+
+body.entrando .cabecera {
+  animation: entrarArriba 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
+
+body.entrando .dock {
+  animation: entrarArriba 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  animation-delay: 380ms;
+}
+
+body.entrando.con-fondo::before {
+  animation: alejarFondo 1.1s cubic-bezier(0.15, 0.85, 0.25, 1) backwards;
+}
+
+/* ── Preferencias del sistema ────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .app { transition: none; }
+  .app:hover, .app:active { transform: none; }
+  /* Sin movimiento, pero tampoco un salto brusco: se deja solo el fundido. */
+  body.entrando .app,
+  body.entrando .cabecera,
+  body.entrando .dock,
+  body.entrando.con-fondo::before,
+  .login-caja {
+    animation-name: aparecerSuave;
+    animation-duration: 0.3s;
+  }
+  @keyframes aparecerSuave { from { opacity: 0; } }
+}

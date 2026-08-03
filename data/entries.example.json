@@ -1,0 +1,40 @@
+[
+  {
+    "title": "L-notes",
+    "etiqueta": "Notas",
+    "description": "Vault de notas personal.",
+    "url": "https://l-notes.lepayimio.es",
+    "imagen": "grimorio.webp",
+    "icon": "notas",
+    "color": "cuero"
+  },
+  {
+    "title": "L-games",
+    "description": "Emuladores de consola en el navegador.",
+    "url": "https://l-games.lepayimio.es",
+    "icon": "mando",
+    "color": "violeta"
+  },
+  {
+    "title": "L-tcg",
+    "description": "Colección de cartas Pokémon con álbum visual y precios.",
+    "url": "https://l-tcg.lepayimio.es",
+    "icon": "cartas",
+    "color": "carmin"
+  },
+  {
+    "title": "L-films",
+    "description": "Películas y series de casa, para verlas en el navegador.",
+    "url": "https://l-films.lepayimio.es",
+    "icon": "claqueta",
+    "color": "indigo"
+  },
+  {
+    "title": "L-archivos",
+    "description": "Sube películas, series, imágenes o documentos: cada cosa va a su sitio.",
+    "url": "https://l-archivos.lepayimio.es",
+    "icon": "subir",
+    "color": "cielo",
+    "dock": true
+  }
+]

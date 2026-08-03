@@ -1,0 +1,22 @@
+# Dependencias
+node_modules/
+
+# Cuentas del portal: hash de la contraseña de cada usuario. Nunca al
+# repositorio. El secreto de firma de la sesión no está aquí —vive en
+# /etc/lepayimio/sso.key— pero esto sí, así que se queda fuera.
+data/usuarios.json
+data/ajustes.json
+
+# Las entradas reales de la pantalla de inicio. Se publica el ejemplo.
+data/entries.json
+
+# Fondo y fotos del widget: contenido personal y varios MB.
+data/fondo-original.jpg
+public/fondo.webp
+public/widget/
+public/iconos/
+
+# Copias que deja el trabajo en el servidor.
+*.bak
+*.bak[0-9]
+*.pre-*
