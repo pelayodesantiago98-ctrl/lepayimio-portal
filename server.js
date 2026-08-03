@@ -936,12 +936,53 @@ app.get('/login', (req, res) => {
   res.type('html').send(renderLogin(fondoDePantalla(), null, '', volver));
 });
 
+/*
+ * Intentos fallidos por IP. Sin esto, la puerta de entrada de todos los
+ * servicios acepta pruebas de contraseña a la velocidad que dé la red: scrypt
+ * cuesta lo suyo, pero eso solo frena, no impide. Mismo criterio que l-games
+ * —diez intentos en un cuarto de hora— para que las dos puertas se porten
+ * igual. Se guarda en memoria: si el proceso reinicia se pierde la cuenta, y
+ * es un precio asumible frente a montar un almacén para esto.
+ */
+const intentos = new Map();
+const VENTANA_INTENTOS = 15 * 60e3;
+const MAX_INTENTOS = 10;
+
+function ipDe(req) {
+  /* CF-Connecting-IP la pone Cloudflare y el vhost solo acepta sus rangos, así
+     que aquí no puede llegar falsificada desde fuera. */
+  return req.headers['cf-connecting-ip'] || req.headers['x-real-ip'] || req.ip || 'desconocida';
+}
+
+function demasiadosIntentos(ip) {
+  const e = intentos.get(ip);
+  if (!e) return false;
+  if (Date.now() - e.primero > VENTANA_INTENTOS) { intentos.delete(ip); return false; }
+  return e.veces >= MAX_INTENTOS;
+}
+
+function anotarIntento(ip) {
+  const e = intentos.get(ip) || { veces: 0, primero: Date.now() };
+  e.veces += 1;
+  intentos.set(ip, e);
+}
+
 app.post('/login', (req, res) => {
   const { usuario, contrasena, confiar } = req.body || {};
   const volver = destinoSeguro(req.body && req.body.volver);
+  const ip = ipDe(req);
+
+  if (demasiadosIntentos(ip)) {
+    res.status(429).set('Cache-Control', 'no-store');
+    return res.type('html').send(
+      renderLogin(fondoDePantalla(), 'Demasiados intentos fallidos. Espera unos minutos.', usuario, volver)
+    );
+  }
+
   const quien = auth.autenticar(usuario, contrasena);
 
   if (!quien) {
+    anotarIntento(ip);
     /* Un solo mensaje para "no existe" y "contraseña mal": decir cuál de las
        dos falla regala media respuesta a quien esté probando. */
     res.status(401).set('Cache-Control', 'no-store');
@@ -950,6 +991,7 @@ app.post('/login', (req, res) => {
     );
   }
 
+  intentos.delete(ip);
   const { token, duracion } = auth.crearSesion(quien, !!confiar);
   res.cookie(auth.COOKIE, token, auth.opcionesCookie(duracion));
   /* Si venía de otro servicio, allí vuelve. Si no, a la pantalla de inicio con
