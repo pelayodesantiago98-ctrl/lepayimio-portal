@@ -1053,6 +1053,22 @@ function recibirImagen(req, res, destino, maximo, alTerminar) {
   });
 }
 
+/*
+ * La foto de quien tiene la sesión, para que la usen los demás servicios.
+ *
+ * Redirige en vez de servir el fichero: así la imagen sigue aprovechando la
+ * caché larga de los estáticos, y el ?v= con la fecha hace que un cambio de
+ * foto se vea en todas partes sin esperas. Va antes del static para que
+ * /perfil/foto no se confunda con un fichero llamado "foto".
+ */
+app.get('/perfil/foto', (req, res) => {
+  const quien = idDeSesion(req);
+  const p = quien ? auth.perfilDe(quien) : null;
+  if (!p || !p.foto) return res.status(404).end();
+  res.set('Cache-Control', 'no-cache');
+  res.redirect(302, `/perfil/${encodeURIComponent(p.foto)}?v=${versionPerfil(p.foto)}`);
+});
+
 app.get('/api/perfil', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(auth.perfilDe(idDeSesion(req)));
