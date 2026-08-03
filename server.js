@@ -984,12 +984,26 @@ app.get('/', async (req, res) => {
   const clima = await tiempo(ajustes.clima);
   res.type('html').send(
     renderPage(loadEntries(), clima, ajustes, listarFotos(), req.query.entrando === '1',
-      auth.perfilDe(auth.sesionDe(req).id) ||
-        { id: auth.sesionDe(req).id, usuario: auth.sesionDe(req).u, nombre: '', apellidos: '', foto: null })
+      auth.perfilDe(idDeSesion(req)) ||
+        { id: idDeSesion(req), usuario: auth.sesionDe(req).u, nombre: '', apellidos: '', foto: null })
   );
 });
 
 // ── Cuenta ───────────────────────────────────────────────────────────────────
+
+/*
+ * El ID de quien tiene la sesión abierta.
+ *
+ * Los tokens anteriores al paso a identificar por ID no traen el campo `id`, y
+ * sus cookies siguen siendo válidas hasta caducar. Para esos se resuelve por el
+ * nombre, que es justo lo que hace el módulo de SSO compartido. Sin este
+ * respaldo, todo lo de la cuenta se guardaba contra `undefined`.
+ */
+function idDeSesion(req) {
+  const s = auth.sesionDe(req);
+  if (!s) return null;
+  return s.id || auth.idPorNombre(s.u) || null;
+}
 
 const PERFIL_DIR = path.join(__dirname, 'public', 'perfil');
 
@@ -1041,11 +1055,12 @@ function recibirImagen(req, res, destino, maximo, alTerminar) {
 
 app.get('/api/perfil', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(auth.perfilDe(auth.sesionDe(req).id));
+  res.json(auth.perfilDe(idDeSesion(req)));
 });
 
 app.post('/api/perfil/datos', (req, res) => {
-  const quien = auth.sesionDe(req).id;
+  const quien = idDeSesion(req);
+  if (!quien) return res.status(401).json({ error: 'No reconozco tu sesión. Cierra sesión y vuelve a entrar.' });
   const { nombre, apellidos } = req.body || {};
   auth.actualizarPerfil(quien, {
     nombre: String(nombre || '').trim().slice(0, 40),
@@ -1055,7 +1070,8 @@ app.post('/api/perfil/datos', (req, res) => {
 });
 
 app.post('/api/perfil/clave', (req, res) => {
-  const quien = auth.sesionDe(req).id;
+  const quien = idDeSesion(req);
+  if (!quien) return res.status(401).json({ error: 'No reconozco tu sesión. Cierra sesión y vuelve a entrar.' });
   const { actual, nueva } = req.body || {};
 
   /* Se pide la actual aunque ya haya sesión: si alguien se sienta delante de
@@ -1077,7 +1093,8 @@ app.post('/api/perfil/clave', (req, res) => {
 });
 
 app.post('/api/perfil/usuario', (req, res) => {
-  const yo = auth.sesionDe(req);
+  const quien = idDeSesion(req);
+  if (!quien) return res.status(401).json({ error: 'No reconozco tu sesión. Cierra sesión y vuelve a entrar.' });
   const nuevo = nombreSeguro((req.body || {}).usuario);
 
   if (!/^[a-zA-Z0-9._-]{3,24}$/.test(nuevo)) {
@@ -1091,21 +1108,22 @@ app.post('/api/perfil/usuario', (req, res) => {
    * partidas de l-games y tocaba las bases de l-tcg y l-notes, con lo que
    * cualquier fallo a medias dejaba datos huérfanos.
    */
-  const r = auth.renombrarUsuario(yo.id, nuevo);
+  const r = auth.renombrarUsuario(quien, nuevo);
   if (!r.ok) return res.status(409).json({ error: r.error });
   if (r.sinCambios) return res.json({ ok: true, sinCambios: true });
 
   /* La sesión se rehace para que el saludo no siga con el nombre viejo. El ID
      es el mismo, así que ninguna otra pantalla se entera del cambio. */
-  const p = auth.perfilDe(yo.id);
-  const { token, duracion } = auth.crearSesion({ id: yo.id, nombre: p.usuario, rol: p.rol }, true);
+  const p = auth.perfilDe(quien);
+  const { token, duracion } = auth.crearSesion({ id: quien, nombre: p.usuario, rol: p.rol }, true);
   res.cookie(auth.COOKIE, token, auth.opcionesCookie(duracion));
   res.json({ ok: true, usuario: nuevo });
 });
 
 app.put('/api/perfil/foto', (req, res) => {
-  const quien = auth.sesionDe(req).id;
-  const base = nombreSeguro(quien) || 'usuario';
+  const quien = idDeSesion(req);
+  if (!quien) return res.status(401).json({ error: 'No reconozco tu sesión. Cierra sesión y vuelve a entrar.' });
+  const base = nombreSeguro(quien);
   recibirImagen(req, res,
     (ext) => path.join(PERFIL_DIR, `${base}.${ext}`),
     4 * 1024 * 1024,
@@ -1116,13 +1134,21 @@ app.put('/api/perfil/foto', (req, res) => {
         const otra = path.join(PERFIL_DIR, `${base}.${ext}`);
         if (path.basename(otra) !== fichero) { try { fs.unlinkSync(otra); } catch {} }
       }
-      auth.actualizarPerfil(quien, { foto: fichero });
+      /* Si el perfil no se actualiza, la imagen no puede quedarse suelta en el
+         disco ni responderse un «ok» que no es tal: eso era lo que hacía que la
+         página se recargase como si todo hubiera ido bien y la foto no
+         apareciera por ningún lado. */
+      if (!auth.actualizarPerfil(quien, { foto: fichero })) {
+        try { fs.unlinkSync(path.join(PERFIL_DIR, fichero)); } catch {}
+        return res.status(404).json({ error: 'No encuentro tu cuenta. Cierra sesión y vuelve a entrar.' });
+      }
       res.json({ ok: true, foto: fichero, v: versionPerfil(fichero) });
     });
 });
 
 app.delete('/api/perfil/foto', (req, res) => {
-  const quien = auth.sesionDe(req).id;
+  const quien = idDeSesion(req);
+  if (!quien) return res.status(401).json({ error: 'No reconozco tu sesión. Cierra sesión y vuelve a entrar.' });
   const p = auth.perfilDe(quien);
   if (p && p.foto) {
     try { fs.unlinkSync(path.join(PERFIL_DIR, p.foto)); } catch {}
