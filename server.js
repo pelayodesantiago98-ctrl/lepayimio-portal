@@ -897,6 +897,11 @@ ${renderPerfil(perfil, ajustes.fotos.segundos)}
 // Los estáticos llevan ?v=<mtime>, así que pueden cachearse un año: si cambian,
 // cambia la URL. immutable evita además que el navegador revalide sin motivo.
 app.use(express.static(path.join(__dirname, 'public'), {
+  /* Las fotos de perfil las incrustan los demás servicios, y uno de ellos
+     (l-games) va con COEP: sin esta cabecera el navegador las descarta. */
+  setHeaders: (res, ruta) => {
+    if (ruta.includes('/perfil/')) res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  },
   maxAge: '1y',
   immutable: true,
 }));
@@ -1108,6 +1113,8 @@ app.get('/perfil/foto', (req, res) => {
   const p = quien ? auth.perfilDe(quien) : null;
   if (!p || !p.foto) return res.status(404).end();
   res.set('Cache-Control', 'no-cache');
+  /* Sin esto, un servicio con COEP —l-games— descarta la respuesta. */
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   res.redirect(302, `/perfil/${encodeURIComponent(p.foto)}?v=${versionPerfil(p.foto)}`);
 });
 
