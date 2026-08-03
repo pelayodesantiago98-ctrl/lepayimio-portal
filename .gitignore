@@ -16,6 +16,9 @@ public/fondo.webp
 public/widget/
 public/iconos/
 
+# Fotos de perfil de los usuarios del portal. Son suyas, no del proyecto.
+public/perfil/
+
 # Copias que deja el trabajo en el servidor.
 *.bak
 *.bak[0-9]

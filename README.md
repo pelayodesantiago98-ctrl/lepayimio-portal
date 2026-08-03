@@ -6,6 +6,8 @@ aspecto de escritorio de móvil — fondo, reloj, rejilla de iconos y dock.
 Node/Express sin motor de plantillas: el HTML se arma en `server.js` y el
 aspecto vive entero en `public/styles.css`.
 
+<p align="center"><img src="assets/screenshots/inicio.jpg" width="850" alt="Pantalla de inicio"></p>
+
 ## Qué hay dentro
 
 | Fichero | Para qué |
