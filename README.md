@@ -58,3 +58,27 @@ El fichero se relee en cada petición: añadir una entrada no necesita reinicio.
 
 Las cuentas (`data/usuarios.json`), los ajustes, el fondo y las fotos del
 widget quedan fuera del repositorio a propósito: son datos, no código.
+
+## Licencia
+
+Este proyecto se distribuye bajo la **GNU General Public License v3.0**. El texto
+completo está en [LICENSE](LICENSE).
+
+    Portal de lepayimio — pantalla de inicio de los servicios propios
+    Copyright (C) 2026 Lepayo (@pelayodesantiago98-ctrl)
+
+    Este programa es software libre: puedes redistribuirlo y/o modificarlo
+    bajo los términos de la GNU General Public License, en su versión 3,
+    tal y como la publica la Free Software Foundation.
+
+    Se distribuye con la esperanza de que resulte útil, pero SIN NINGUNA
+    GARANTÍA; ni siquiera la garantía implícita de COMERCIABILIDAD o
+    IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulta la GNU General Public
+    License para más detalles.
+
+    Deberías haber recibido una copia de la GNU General Public License junto
+    a este programa. Si no es así, mírala en <https://www.gnu.org/licenses/>.
+
+Qué significa en la práctica: puedes usarlo, estudiarlo, modificarlo y
+redistribuirlo; si distribuyes una versión modificada, tienes que publicar su
+código con esta misma licencia.
