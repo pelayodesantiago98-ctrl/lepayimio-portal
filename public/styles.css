@@ -525,7 +525,16 @@ body.fondo-claro .widget-clima { text-shadow: none; }
 .dock {
   display: flex;
   gap: 1.25rem;
-  padding: 0.85rem 1.1rem;
+  /*
+   * Igual por los cuatro lados.
+   *
+   * Antes era 0.85rem arriba y abajo pero 1.1rem a los lados, y a eso habia
+   * que sumarle el ancho fijo del .app de aqui debajo: el icono acababa con
+   * 1.4rem de aire lateral contra 0.85rem por arriba, o sea que la capsula se
+   * veia mas ancha que alta y el icono descentrado dentro de ella. En el movil
+   * era peor, porque el icono encoge con el viewport y el hueco crecia.
+   */
+  padding: 0.85rem;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 1.75rem;
@@ -534,6 +543,20 @@ body.fondo-claro .widget-clima { text-shadow: none; }
      tiene opacidad suficiente para que se distinga igual. */
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+/*
+ * En el dock el icono manda el ancho, no la rejilla.
+ *
+ * .app lleva flex: 0 0 5rem para que en la rejilla las columnas se alineen y
+ * quepa el nombre debajo, que puede ser mas ancho que el icono. Aqui el nombre
+ * esta escondido, asi que esos 5rem no sujetan nada: solo reservan sitio para
+ * un texto que no se pinta, y ese sobrante es la mitad del descentrado que se
+ * veia. Con auto, la capsula se ajusta al icono y el aire queda igual por los
+ * cuatro lados.
+ */
+.dock .app {
+  flex: 0 0 auto;
 }
 
 .dock .nombre {
