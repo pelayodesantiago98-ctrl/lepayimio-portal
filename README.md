@@ -8,6 +8,22 @@ aspecto vive entero en `public/styles.css`.
 
 <p align="center"><img src="assets/screenshots/inicio.jpg" width="850" alt="Pantalla de inicio"></p>
 
+El fondo es agua de verdad: un shader que refracta la foto siguiendo la
+**pendiente** de las olas —no un dibujo de ondas encima— con reflejo especular
+sobre la normal de la superficie. Cada toque levanta dos trenes, uno largo y
+otro corto, que se abren en abanico porque en agua honda las ondas largas
+corren más que las cortas; el corto se apaga antes, como hace la viscosidad con
+las ondas pequeñas.
+
+Kirbo flota encima y se comporta como un disco de air hockey: quieto donde lo
+dejes, meciéndose con el oleaje, hasta que el ratón lo golpea. Sale con la
+fuerza del golpe —de 55 px/s con un roce a 1.462 con un manotazo—, va frenando
+y rebota en los bordes. Pasa por debajo de los iconos, del reloj y del dock.
+
+Nada de esto se enciende sin WebGL, sin la imagen de fondo o con
+`prefers-reduced-motion`: entonces queda el degradado de siempre y la página
+funciona igual.
+
 ## Qué hay dentro
 
 | Fichero | Para qué |
