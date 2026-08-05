@@ -2,207 +2,322 @@
 /*
  * Kirbo, flotando en el agua de la pantalla de inicio.
  *
- * Va sobre el flotador, se deja arrastrar, lo mueven las mismas olas que se
- * ven, rebota en los bordes y pasa por DEBAJO de los iconos, del reloj y del
- * dock: es decorado, no un obstaculo.
+ * Se comporta como un disco de air hockey: quieto donde lo dejes, meciendose
+ * con el oleaje, hasta que el raton lo golpea. Entonces sale en la direccion
+ * del golpe y con la fuerza del golpe -- un roce lo mueve despacio, un manotazo
+ * lo cruza de lado a lado -- va frenando y rebota en los bordes. Tambien se
+ * puede coger y arrastrar manteniendo pulsado.
  *
- * Se apoya en lo que agua.js publica cuando arranca:
+ * Pasa por DEBAJO de los iconos, del reloj y del dock: es decorado, no un
+ * obstaculo.
+ *
+ * Se apoya en lo que agua.js publica al arrancar:
  *   __agua.onda(x, y)         suelta una onda ahi
  *   __agua.superficie(x, y)   que altura y que cuesta hay en ese punto
- *
- * Si el agua no llega a arrancar -- sin WebGL, imagen que no carga, o alguien
- * que pidio menos movimiento -- esto no se enciende y la pagina se queda como
- * estaba. Kirbo sin agua no tiene sentido.
  */
 (function () {
   var IMG = '/kirbo.png';
 
   var LADO = 118;          // px de ancho en pantalla
-  var DERIVA = 11;         // px por segundo a los que vaga cuando nadie lo toca
-  var EMPUJE = 190;        // cuanto lo mueven las cuestas de la ola
-  var ROZAMIENTO = 0.86;   // por segundo; sin esto no para nunca
-  var TOPE = 260;          // px/s, para que un lanzamiento no lo dispare
-  var REBOTE = 0.62;       // cuanta velocidad conserva al chocar con un borde
-  var BAMBOLEO = 1.7;      // cuanto sube y baja con la ola
-  var GIRO = 26;           // grados de inclinacion por unidad de cuesta
-  var ESTELA = 34;         // px de recorrido entre onda y onda al arrastrarlo
+  var RADIO_MAZO = 26;     // el cursor no es un punto: tiene su propio bulto
+
+  /* Cuanta velocidad del raton se le pega. Por encima de 1 saldria mas rapido
+     que el propio raton, que se lee como un rebote elastico raro. */
+  var TRANSFERENCIA = 0.8;
+  var GOLPE_MINIMO = 40;   // px/s por debajo de los cuales solo roza
+  var TOPE = 1600;         // px/s: un manotazo no lo dispara fuera de control
+
+  /* Frenada: en un segundo conserva el 62%, que deja un deslizamiento largo de
+     disco sobre hielo en vez de una parada seca. */
+  var ROZAMIENTO = 0.62;
+  var QUIETO = 5;          // px/s por debajo de los cuales se da por parado
+  var REBOTE = 0.68;
+
+  /* El oleaje de fondo. Dos periodos que no encajan entre si, porque uno solo
+     -- por lento que sea -- se lee enseguida como lo que es, un seno. */
+  var OLA_ALTA = 5.5;      // px que sube y baja
+  var OLA_LENTA = 0.23;    // vueltas por segundo
+  var OLA_RAPIDA = 0.41;
+  var BALANCEO = 2.6;      // grados que se inclina con el oleaje
+
+  var MECEO = 150;         // cuanto le mueven las ondas que pasan
+  var BAMBOLEO = 1.6;      // cuanto le suben
+  var GIRO = 22;
+  var BLANDURA = 0.05;     // cuanto se aplasta y se estira
+  var ESTELA = 30;         // px entre onda y onda cuando se desplaza
 
   function arranca() {
-    if (!window.__agua) return;
-    if (document.getElementById('kirbo')) return;
+    if (!window.__agua || document.getElementById('kirbo')) return;
 
-    var el = document.createElement('img');
-    el.id = 'kirbo';
-    el.src = IMG;
-    el.alt = '';
-    el.draggable = false;
-    el.decoding = 'async';
-    document.body.appendChild(el);
+    var caja = document.createElement('div');
+    caja.id = 'kirbo';
 
-    var x = 0, y = 0;              // centro, en px de pantalla
-    var vx = 0, vy = 0;
-    /* Hacia donde vaga cuando nadie lo toca. Cambia de sentido al chocar: si
-       fuera siempre el mismo, rebotaria contra la pared y la propia deriva lo
-       devolveria contra ella, quedandose ahi pegado dando tumbos. Se vio en la
-       simulacion, con una corriente sostenida hacia un lado. */
-    var derivaX = DERIVA;
+    var cuerpo = document.createElement('img');
+    cuerpo.className = 'cuerpo';
+    cuerpo.src = IMG;
+    cuerpo.alt = '';
+    cuerpo.draggable = false;
+
+    /* El reflejo: la misma imagen del reves, borrosa y desvanecida hacia abajo,
+       con su propio vaiven un poco por detras. El agua no devuelve una copia
+       quieta. */
+    var reflejo = document.createElement('img');
+    reflejo.className = 'reflejo';
+    reflejo.src = IMG;
+    reflejo.alt = '';
+    reflejo.draggable = false;
+    reflejo.setAttribute('aria-hidden', 'true');
+
+    caja.appendChild(reflejo);
+    caja.appendChild(cuerpo);
+    document.body.appendChild(caja);
+
+    var x = 0, y = 0, vx = 0, vy = 0;
     var giroSuave = 0;
-    var alto = LADO;               // se ajusta al cargar, con la proporcion real
+    var alto = LADO;
+    var fase = Math.random() * 6.283;
 
     var arrastrando = false;
     var agarreX = 0, agarreY = 0;
-    var ultimoRastroX = 0, ultimoRastroY = 0;
-    var ultimoTiempo = 0, ultimoX = 0, ultimoY = 0;
+    var rastroX = 0, rastroY = 0;
+    var ultimoT = 0, ultimoPX = 0, ultimoPY = 0;
 
-    function limites() {
-      return {
-        minX: LADO / 2,
-        maxX: window.innerWidth - LADO / 2,
-        minY: alto / 2,
-        maxY: window.innerHeight - alto / 2,
-      };
+    var soltandoYo = false;
+    function miOnda(ox, oy) {
+      soltandoYo = true;
+      window.__agua.onda(ox, oy);
+      soltandoYo = false;
     }
 
-    el.addEventListener('load', function () {
-      alto = LADO * (el.naturalHeight / el.naturalWidth);
-      // Empieza a un lado, a media altura, y no en el centro: en el centro tapa
-      // el reloj nada mas entrar y parece un fallo.
-      x = Math.min(window.innerWidth * 0.22, window.innerWidth - LADO);
-      y = window.innerHeight * 0.62;
-      vx = DERIVA;
-      el.style.width = LADO + 'px';
-      el.classList.add('puesto');
+    function limites() {
+      return { minX: LADO / 2, maxX: window.innerWidth - LADO / 2,
+               minY: alto / 2, maxY: window.innerHeight - alto / 2 };
+    }
+
+    cuerpo.addEventListener('load', function () {
+      alto = LADO * (cuerpo.naturalHeight / cuerpo.naturalWidth);
+      x = Math.min(window.innerWidth * 0.24, window.innerWidth - LADO);
+      y = window.innerHeight * 0.6;
+      caja.style.width = LADO + 'px';
+      caja.style.height = alto + 'px';
+      caja.classList.add('puesto');
       requestAnimationFrame(cuadro);
     });
 
+    // ── El mazo ───────────────────────────────────────────────────────────────
+
+    /*
+     * El golpe del raton.
+     *
+     * Antes esto lo movian solo las ondas y no funcionaba: una onda sinusoidal
+     * empuja primero hacia un lado y luego hacia el otro, asi que el arrastre
+     * neto es casi cero. Es lo que hace el agua de verdad -- las olas mecen, no
+     * transportan -- pero uno espera que al darle salga disparado. Ahora el
+     * cursor es un mazo y se le pega la parte de su velocidad que va HACIA el,
+     * que es como choca un disco de air hockey: de lado no le hace nada, de
+     * frente se lo lleva por delante, y la fuerza sale sola de lo rapido que
+     * ibas.
+     *
+     * Se mira el TRAZO entre este evento y el anterior, y se golpea desde donde
+     * ENTRA en su circulo. Las dos cosas costaron:
+     *
+     *  - Mirando solo el punto del evento, un raton rapido lo atraviesa sin
+     *    tocarlo: a 4.000 px/s el navegador manda uno cada 64 px y ninguno cae
+     *    dentro. El zambombazo era el unico golpe que no le hacia nada, justo
+     *    el que mas deberia.
+     *
+     *  - Y usando el punto del trazo mas cercano, la normal sale perpendicular
+     *    al movimiento -- es la definicion de "mas cercano" -- asi que la parte
+     *    de la velocidad que va hacia el da cero y tampoco golpeaba. La normal
+     *    buena es la del punto de entrada, que mira de frente al golpe.
+     */
+    var pAntes = null;
+
+    window.addEventListener('pointermove', function (ev) {
+      if (arrastrando) { pAntes = null; return; }
+
+      var px = ev.clientX, py = ev.clientY, ahora = ev.timeStamp;
+
+      if (pAntes) {
+        var dt = (ahora - pAntes.t) / 1000;
+        if (dt > 0.001 && dt < 0.2) {
+          var pvx = (px - pAntes.x) / dt;
+          var pvy = (py - pAntes.y) / dt;
+
+          var cx = x, cy = y + alto * 0.12;
+          var alcance = LADO * 0.42 + RADIO_MAZO;
+          var sx = px - pAntes.x, sy = py - pAntes.y;
+          var fx = pAntes.x - cx, fy = pAntes.y - cy;
+          var aa = sx * sx + sy * sy;
+          var bb = 2 * (fx * sx + fy * sy);
+          var cc = fx * fx + fy * fy - alcance * alcance;
+
+          var nx = 0, ny = 0, toca = false;
+
+          if (cc <= 0) {
+            // Ya estaba dentro: se empuja desde donde esta
+            var dd = Math.sqrt(fx * fx + fy * fy) || 0.001;
+            nx = -fx / dd; ny = -fy / dd;
+            toca = true;
+          } else if (aa > 0) {
+            var disc = bb * bb - 4 * aa * cc;
+            if (disc >= 0) {
+              var u = (-bb - Math.sqrt(disc)) / (2 * aa);
+              if (u >= 0 && u <= 1) {
+                var ex = pAntes.x + sx * u, ey = pAntes.y + sy * u;
+                nx = (cx - ex) / alcance;
+                ny = (cy - ey) / alcance;
+                toca = true;
+              }
+            }
+          }
+
+          if (toca) {
+            var acercarse = pvx * nx + pvy * ny;
+            if (acercarse > GOLPE_MINIMO) {
+              vx += nx * acercarse * TRANSFERENCIA;
+              vy += ny * acercarse * TRANSFERENCIA;
+
+              var v = Math.sqrt(vx * vx + vy * vy);
+              if (v > TOPE) { vx = vx / v * TOPE; vy = vy / v * TOPE; }
+
+              // Se lo aparta del mazo para que no quede solapado y le siga
+              // golpeando cuadro tras cuadro.
+              var dentro = Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py));
+              if (dentro < alcance) {
+                var l2 = limites();
+                x = Math.max(l2.minX, Math.min(l2.maxX, x + nx * (alcance - dentro)));
+                y = Math.max(l2.minY, Math.min(l2.maxY, y + ny * (alcance - dentro)));
+              }
+
+              miOnda(x, y + alto * 0.3);
+              caja.classList.add('golpeado');
+              clearTimeout(caja._t);
+              caja._t = setTimeout(function () { caja.classList.remove('golpeado'); }, 260);
+            }
+          }
+        }
+      }
+      pAntes = { x: px, y: py, t: ahora };
+    }, { passive: true });
+
     // ── Arrastre ──────────────────────────────────────────────────────────────
 
-    el.addEventListener('pointerdown', function (ev) {
+    caja.addEventListener('pointerdown', function (ev) {
       arrastrando = true;
-      el.setPointerCapture(ev.pointerId);
-      el.classList.add('agarrado');
+      caja.setPointerCapture(ev.pointerId);
+      caja.classList.add('agarrado');
       agarreX = ev.clientX - x;
       agarreY = ev.clientY - y;
-      ultimoTiempo = ev.timeStamp;
-      ultimoX = ev.clientX;
-      ultimoY = ev.clientY;
-      ultimoRastroX = x;
-      ultimoRastroY = y;
+      ultimoT = ev.timeStamp; ultimoPX = ev.clientX; ultimoPY = ev.clientY;
+      rastroX = x; rastroY = y;
+      vx = vy = 0;
       ev.preventDefault();
     });
 
-    el.addEventListener('pointermove', function (ev) {
+    caja.addEventListener('pointermove', function (ev) {
       if (!arrastrando) return;
       x = ev.clientX - agarreX;
       y = ev.clientY - agarreY;
 
-      /* La velocidad al soltar sale de los ultimos milisegundos, no de todo el
-         arrastre: lo que importa es como iba la mano al final, que es lo que
-         uno espera que herede. */
-      var dt = (ev.timeStamp - ultimoTiempo) / 1000;
+      var dt = (ev.timeStamp - ultimoT) / 1000;
       if (dt > 0.004) {
-        vx = (ev.clientX - ultimoX) / dt;
-        vy = (ev.clientY - ultimoY) / dt;
-        ultimoTiempo = ev.timeStamp;
-        ultimoX = ev.clientX;
-        ultimoY = ev.clientY;
+        vx = (ev.clientX - ultimoPX) / dt;
+        vy = (ev.clientY - ultimoPY) / dt;
+        ultimoT = ev.timeStamp; ultimoPX = ev.clientX; ultimoPY = ev.clientY;
       }
 
-      // Va dejando ondas por donde pasa, como algo que se arrastra por el agua.
-      var dx = x - ultimoRastroX, dy = y - ultimoRastroY;
+      var dx = x - rastroX, dy = y - rastroY;
       if (dx * dx + dy * dy > ESTELA * ESTELA) {
-        window.__agua.onda(x, y + alto * 0.3);
-        ultimoRastroX = x;
-        ultimoRastroY = y;
+        miOnda(x, y + alto * 0.3);
+        rastroX = x; rastroY = y;
       }
     });
 
     function soltar(ev) {
       if (!arrastrando) return;
       arrastrando = false;
-      el.classList.remove('agarrado');
-      try { el.releasePointerCapture(ev.pointerId); } catch (e) {}
-      // Un lanzamiento fuerte se queda en algo razonable
+      caja.classList.remove('agarrado');
+      try { caja.releasePointerCapture(ev.pointerId); } catch (e) {}
       var v = Math.sqrt(vx * vx + vy * vy);
       if (v > TOPE) { vx = vx / v * TOPE; vy = vy / v * TOPE; }
-      window.__agua.onda(x, y + alto * 0.3);
+      miOnda(x, y + alto * 0.3);
+      pAntes = null;      // que el mismo gesto no cuente ademas como golpe
     }
-    el.addEventListener('pointerup', soltar);
-    el.addEventListener('pointercancel', soltar);
+    caja.addEventListener('pointerup', soltar);
+    caja.addEventListener('pointercancel', soltar);
 
     // ── El bucle ──────────────────────────────────────────────────────────────
 
-    var anterior = 0;
-    var desdeOnda = 0;
+    var anterior = 0, desdeOnda = 0, reloj = 0;
 
     function cuadro(ahora) {
       var dt = anterior ? Math.min((ahora - anterior) / 1000, 0.05) : 0.016;
       anterior = ahora;
+      reloj += dt;
 
-      // La linea de flotacion: se mide en la base, donde el flotador toca el agua.
       var s = window.__agua.superficie(x, y + alto * 0.3);
 
       if (!arrastrando) {
-        /* Las cuestas de la ola lo empujan, igual que el agua empuja de verdad
-           a algo que flota: cuesta abajo. */
-        vx -= s.pendX * EMPUJE * dt;
-        vy -= s.pendY * EMPUJE * dt;
-
-        // Un poco de vagar suyo, para que no se quede quieto cuando el agua calla
-        vx += (derivaX - vx) * 0.35 * dt;
+        // Las ondas lo mecen, pero ya no son las que lo transportan
+        vx -= s.pendX * MECEO * dt;
+        vy -= s.pendY * MECEO * dt;
 
         var freno = Math.pow(ROZAMIENTO, dt);
-        vx *= freno;
-        vy *= freno;
+        vx *= freno; vy *= freno;
+
+        /* Por debajo de un umbral se para del todo. Sin esto arrastra decimales
+           eternamente y nunca llega a quedarse quieto de verdad, que es justo
+           lo que se quiere cuando nadie lo toca. */
+        if (Math.abs(vx) < QUIETO && Math.abs(vy) < QUIETO) { vx = 0; vy = 0; }
 
         x += vx * dt;
         y += vy * dt;
 
         var l = limites();
-        if (x < l.minX) {
-          x = l.minX; vx = Math.abs(vx) * REBOTE + 4;
-          derivaX = Math.abs(DERIVA);          // ahora vaga hacia el otro lado
-          chapoteo();
-        } else if (x > l.maxX) {
-          x = l.maxX; vx = -Math.abs(vx) * REBOTE - 4;
-          derivaX = -Math.abs(DERIVA);
-          chapoteo();
-        }
-        if (y < l.minY) { y = l.minY; vy = Math.abs(vy) * REBOTE; chapoteo(); }
-        else if (y > l.maxY) { y = l.maxY; vy = -Math.abs(vy) * REBOTE; chapoteo(); }
+        if (x < l.minX) { x = l.minX; vx = Math.abs(vx) * REBOTE; miOnda(x, y + alto * 0.3); }
+        else if (x > l.maxX) { x = l.maxX; vx = -Math.abs(vx) * REBOTE; miOnda(x, y + alto * 0.3); }
+        if (y < l.minY) { y = l.minY; vy = Math.abs(vy) * REBOTE; miOnda(x, y + alto * 0.3); }
+        else if (y > l.maxY) { y = l.maxY; vy = -Math.abs(vy) * REBOTE; miOnda(x, y + alto * 0.3); }
 
-        /* Moviendose deja algo de rastro, pero mucho menos que arrastrandolo:
-           una onda cada pocos segundos basta para que se vea que esta en el
-           agua y no pegado al fondo. */
         desdeOnda += Math.sqrt(vx * vx + vy * vy) * dt;
-        if (desdeOnda > 150) {
-          desdeOnda = 0;
-          window.__agua.onda(x, y + alto * 0.3);
-        }
+        if (desdeOnda > 130) { desdeOnda = 0; miOnda(x, y + alto * 0.3); }
       }
 
-      /* Sube y baja con la ola, y se inclina con la cuesta. El giro se suaviza
-         porque la pendiente cambia de golpe cuando pasa una cresta, y sin
-         suavizar da un tiron feo. */
-      var objetivo = Math.max(-22, Math.min(22, s.pendX * GIRO));
-      giroSuave += (objetivo - giroSuave) * Math.min(1, dt * 7);
+      /* El oleaje: sube y baja siempre, lo toque alguien o no. Quieto del todo
+         parecia pegado a un cristal. */
+      var ola = Math.sin(reloj * OLA_LENTA * 6.283 + fase)
+              + Math.sin(reloj * OLA_RAPIDA * 6.283 + fase * 1.7) * 0.45;
+      var subida = ola * OLA_ALTA + s.altura * BAMBOLEO;
 
-      var subida = s.altura * BAMBOLEO;
-      el.style.transform =
-        'translate3d(' + Math.round(x - LADO / 2) + 'px,'
-                       + Math.round(y - alto / 2 + subida) + 'px, 0)'
-        + ' rotate(' + giroSuave.toFixed(2) + 'deg)';
+      var objetivo = Math.max(-20, Math.min(20, s.pendX * GIRO)) + ola * BALANCEO;
+      giroSuave += (objetivo - giroSuave) * Math.min(1, dt * 6);
+
+      /* Se aplasta a lo ancho justo lo que se estira a lo alto, que es como se
+         deforma algo con volumen: escalando los dos ejes igual no pareceria
+         blando, pareceria que se acerca y se aleja. */
+      var d = BLANDURA * (ola * 0.6 + Math.max(-1, Math.min(1, s.altura * 0.5)) * 0.8);
+
+      /* Sin redondear a pixeles enteros: a las velocidades bajas el redondeo
+         deja cinco cuadros en el mismo sitio y salta al sexto, y eso se ve como
+         un tiron aunque el bucle vaya a 60. */
+      caja.style.transform =
+        'translate3d(' + (x - LADO / 2).toFixed(2) + 'px,'
+                       + (y - alto / 2 + subida).toFixed(2) + 'px, 0)';
+      cuerpo.style.transform =
+        'rotate(' + giroSuave.toFixed(2) + 'deg) scale('
+        + (1 + d).toFixed(4) + ',' + (1 - d).toFixed(4) + ')';
+
+      var vaivenR = Math.sin(reloj * OLA_LENTA * 6.283 + fase - 0.8);
+      reflejo.style.transform =
+        'scaleY(-1) rotate(' + (-giroSuave * 0.85).toFixed(2) + 'deg)'
+        + ' skewX(' + (vaivenR * 5).toFixed(2) + 'deg) scale('
+        + (1 + d * 1.7).toFixed(4) + ',' + (1 - d * 1.7).toFixed(4) + ')';
+      reflejo.style.opacity = (0.3 + ola * 0.05).toFixed(3);
 
       requestAnimationFrame(cuadro);
     }
 
-    function chapoteo() {
-      window.__agua.onda(x, y + alto * 0.3);
-    }
-
-    /* Al girar el movil o cambiar el tamano de la ventana, Kirbo puede quedarse
-       fuera de la pantalla y no volver nunca: los limites cambian pero el ya
-       esta al otro lado. */
     window.addEventListener('resize', function () {
       var l = limites();
       x = Math.max(l.minX, Math.min(l.maxX, x));
@@ -210,7 +325,6 @@
     });
   }
 
-  // agua.js avisa cuando esta listo; si ya lo estaba, se arranca sin esperar.
   if (window.__agua) arranca();
   else window.addEventListener('agua-lista', arranca, { once: true });
 })();

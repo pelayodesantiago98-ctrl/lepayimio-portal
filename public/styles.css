@@ -1233,25 +1233,63 @@ body.con-agua.con-fondo::before { background-image: var(--velo); }
   left: 0;
   z-index: 0;
   /* Nace escondido: el javascript lo coloca antes de ensenarlo, y sin esto se
-     ve un fotograma en la esquina superior izquierda antes de saltar a su
-     sitio. */
+     ve un fotograma en la esquina antes de saltar a su sitio. */
   opacity: 0;
   transition: opacity 0.6s ease 0.2s;
   cursor: grab;
-  /* El navegador no debe interpretar el arrastre como scroll ni como
-     "arrastrar una imagen" a otra pestana. */
+  /* El navegador no debe leer el arrastre como scroll ni como "llevarse una
+     imagen a otra pestana". */
   touch-action: none;
-  -webkit-user-drag: none;
   user-select: none;
   -webkit-user-select: none;
-  /* La sombra sigue la silueta del flotador, no su caja, y lo despega del
-     agua. Sin ella parece pegado como una pegatina. */
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.38));
   will-change: transform;
 }
 
 #kirbo.puesto { opacity: 1; }
-#kirbo.agarrado { cursor: grabbing; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
+#kirbo.agarrado { cursor: grabbing; }
+
+#kirbo img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.cuerpo {
+  /* La sombra sigue la silueta del flotador, no su caja: sin esto parece una
+     pegatina puesta encima del agua. */
+  filter: drop-shadow(0 7px 11px rgba(0, 0, 0, 0.4));
+  /* Se deforma desde la linea de flotacion, no desde el centro: al aplastarse
+     tiene que hundirse en el agua, no encogerse en el aire. */
+  transform-origin: 50% 78%;
+  transition: filter 0.25s;
+}
+
+#kirbo.golpeado .cuerpo { filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.48)); }
+#kirbo.agarrado .cuerpo { filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.5)); }
+
+/*
+ * El reflejo.
+ *
+ * La misma imagen del reves, justo debajo, borrosa y desvanecida segun se
+ * aleja. El desvanecido es lo que la hace parecer un reflejo y no una segunda
+ * copia: un reflejo real se pierde con la distancia y lo deshace el propio
+ * movimiento del agua.
+ *
+ * Va detras del cuerpo en el DOM, asi que se pinta debajo sin pelearse por el
+ * z-index.
+ */
+.reflejo {
+  top: 88%;
+  opacity: 0.3;
+  filter: blur(1.6px);
+  transform-origin: 50% 0;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 78%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 78%);
+  pointer-events: none;
+}
 
 /* Quien pide menos movimiento tampoco quiere esto flotando por la pantalla. */
 @media (prefers-reduced-motion: reduce) {
