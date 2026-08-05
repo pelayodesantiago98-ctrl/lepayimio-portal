@@ -1197,3 +1197,63 @@ body.con-agua .agua { display: block; }
 /* Con el canvas puesto, la imagen la pone el, y aqui se queda solo el velo.
    Sin esto se verian las dos, la quieta debajo y la ondulada encima. */
 body.con-agua.con-fondo::before { background-image: var(--velo); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   KIRBO
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/*
+ * Flota en el agua y se deja arrastrar, pero no estorba: va por DEBAJO de los
+ * iconos, del reloj, del clima y del dock.
+ *
+ * El reparto de capas queda asi:
+ *
+ *   -2  canvas del agua
+ *   -1  ::before, el velo
+ *    0  Kirbo            <- aqui
+ *    1  .pantalla y .dock
+ *
+ * Kirbo va en 0 y no en -1 a proposito: en -1 quedaria por debajo del velo y
+ * se veria apagado, como una mancha bajo el agua. En 0 esta sobre el velo, se
+ * ve con su color, y sigue por debajo de todo lo que se pulsa.
+ *
+ * A cambio hay que subir el contenido a 1. Un elemento posicionado se pinta
+ * siempre por encima de los que no lo estan, asi que sin esto Kirbo taparia el
+ * reloj y las apps por mucho que su z-index fuera 0.
+ */
+.pantalla,
+.dock {
+  position: relative;
+  z-index: 1;
+}
+
+#kirbo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  /* Nace escondido: el javascript lo coloca antes de ensenarlo, y sin esto se
+     ve un fotograma en la esquina superior izquierda antes de saltar a su
+     sitio. */
+  opacity: 0;
+  transition: opacity 0.6s ease 0.2s;
+  cursor: grab;
+  /* El navegador no debe interpretar el arrastre como scroll ni como
+     "arrastrar una imagen" a otra pestana. */
+  touch-action: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  /* La sombra sigue la silueta del flotador, no su caja, y lo despega del
+     agua. Sin ella parece pegado como una pegatina. */
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.38));
+  will-change: transform;
+}
+
+#kirbo.puesto { opacity: 1; }
+#kirbo.agarrado { cursor: grabbing; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
+
+/* Quien pide menos movimiento tampoco quiere esto flotando por la pantalla. */
+@media (prefers-reduced-motion: reduce) {
+  #kirbo { display: none; }
+}

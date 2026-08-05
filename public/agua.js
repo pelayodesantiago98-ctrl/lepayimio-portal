@@ -377,6 +377,70 @@
       requestAnimationFrame(cuadro);
     }
 
+    /*
+     * Lo que el agua le presta a quien flote encima.
+     *
+     * superficie() repite en JavaScript la misma cuenta que hace el shader,
+     * pero para un solo punto en vez de para el millon de pixeles de la
+     * pantalla. Es barato -- casi siempre no hay ninguna onda cerca y sale por
+     * el corte -- y es la unica forma de que un objeto se mueva con las mismas
+     * olas que se ven: leer los pixeles de vuelta desde la GPU cuesta mucho
+     * mas y ademas frena el dibujado.
+     *
+     * Se devuelve en pixeles de pantalla, no del lienzo: quien lo use piensa
+     * en CSS, no en la densidad del panel.
+     */
+    function superficie(xCss, yCss) {
+      var px = xCss * dpr;
+      var py = (window.innerHeight - yCss) * dpr;
+      var altura = 0, pendX = 0, pendY = 0;
+
+      for (var i = 0; i < ONDAS; i++) {
+        var t = ondas[i * 3 + 2];
+        if (t < 0) continue;
+
+        var dx = px - ondas[i * 3];
+        var dy = py - ondas[i * 3 + 1];
+        var dist = Math.sqrt(dx * dx + dy * dy) + 0.001;
+        var grosor = GROSOR + t * ENSANCHA;
+
+        var nace = Math.min(1, Math.max(0, t / NACER));
+        nace = nace * nace * (3 - 2 * nace);
+        var queda = Math.min(1, Math.max(0, 1 - t / VIDA));
+        var vejez = queda * queda * (3 - 2 * queda);
+        var comun = nace * vejez;
+
+        var trenes = [
+          [LARGA, 2 * Math.PI / LARGA.onda],
+          [CORTA, 2 * Math.PI / CORTA.onda],
+        ];
+        for (var j = 0; j < 2; j++) {
+          var tren = trenes[j][0], k = trenes[j][1];
+          var f = dist - t * tren.velocidad;
+          if (Math.abs(f) > grosor * CORTE) continue;
+
+          var campana = Math.exp(-(f * f) / (2 * grosor * grosor));
+          var amp = tren.peso * comun
+                  * (DILUCION / (DILUCION + t * tren.velocidad))
+                  * Math.exp(-tren.freno * t);
+          var s = Math.sin(k * f), c = Math.cos(k * f);
+          altura += amp * s * campana;
+          var dh = amp * campana * (k * c - s * f / (grosor * grosor));
+          pendX += (dx / dist) * dh;
+          pendY += (dy / dist) * dh;
+        }
+      }
+
+      // pendY se devuelve con el eje de la pantalla (hacia abajo), no el del shader.
+      return { altura: altura * ALTURA / dpr, pendX: pendX * ALTURA, pendY: -pendY * ALTURA };
+    }
+
+    window.__agua = {
+      onda: function (xCss, yCss) { soltarOnda(xCss, yCss); },
+      superficie: superficie,
+    };
+    window.dispatchEvent(new Event('agua-lista'));
+
     // Un primer cuadro para que el canvas tenga la foto puesta antes de mostrarlo.
     gl.uniform3fv(uOndas, ondas);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
