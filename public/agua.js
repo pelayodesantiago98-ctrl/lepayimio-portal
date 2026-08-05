@@ -36,12 +36,26 @@
   var m = /url\(\s*['"]?(.*?)['"]?\s*\)/.exec(crudo || '');
   if (!m) return;
 
-  var ONDAS = 10;          // las que caben a la vez; la mas vieja cede su sitio
-  var VIDA = 1.9;          // segundos que tarda una onda en apagarse
-  var VELOCIDAD = 330;     // px por segundo que avanza el frente
-  var GROSOR = 52;         // ancho del anillo, en px
-  var AMPLITUD = 13;       // cuanto empuja la imagen, en px
-  var SEPARACION = 26;     // px que hay que mover el raton para soltar otra
+  /*
+   * Los numeros que dan el caracter del agua. Estan juntos a proposito: subir
+   * AMPLITUD o bajar LONGITUD cambia por completo la sensacion, y conviene
+   * poder probarlo sin bucear por el shader.
+   *
+   * La primera version salia rizada en vez de fluida, y era cosa de tres:
+   * la onda medía 37 px de cresta a cresta, el anillo era estrecho y la
+   * envolvente perdia casi toda la fuerza nada mas nacer. Ahora la onda es
+   * larga, el anillo ancho y la fuerza entra y sale con calma.
+   */
+  var ONDAS = 12;          // las que caben a la vez; la mas vieja cede su sitio
+  var VIDA = 2.8;          // segundos que tarda una onda en apagarse del todo
+  var VELOCIDAD = 240;     // px por segundo que avanza el frente
+  var LONGITUD = 63;       // px de cresta a cresta
+  var GROSOR = 78;         // ancho del anillo, en px
+  var AMPLITUD = 10;       // cuanto empuja la imagen, en px
+  var BRILLO = 0.05;       // luz en la cresta
+  var NACER = 0.18;        // segundos que tarda una onda en tomar cuerpo
+  var SEPARACION = 20;     // px de camino entre onda y onda de la estela
+  var POR_EVENTO = 3;      // tope de ondas que puede soltar un solo movimiento
 
   var VS = [
     'attribute vec2 a_pos;',
@@ -54,10 +68,13 @@
     'uniform vec2 u_escala;',    // tamano de la imagen ya recortada a "cover"
     'uniform vec2 u_offset;',    // y donde empieza, para clavar el encuadre del CSS
     'uniform vec3 u_ondas[' + ONDAS + '];',   // x, y, edad en segundos (-1 = libre)
-    'const float VIDA = ' + VIDA.toFixed(1) + ';',
+    'const float VIDA = ' + VIDA.toFixed(2) + ';',
     'const float VELOCIDAD = ' + VELOCIDAD.toFixed(1) + ';',
     'const float GROSOR = ' + GROSOR.toFixed(1) + ';',
     'const float AMPLITUD = ' + AMPLITUD.toFixed(1) + ';',
+    'const float BRILLO = ' + BRILLO.toFixed(3) + ';',
+    'const float NACER = ' + NACER.toFixed(2) + ';',
+    'const float K = ' + (2.0 * Math.PI / LONGITUD).toFixed(6) + ';',   // 2*pi/LONGITUD
     'void main() {',
     '  vec2 p = gl_FragCoord.xy;',
     '  vec2 empuje = vec2(0.0);',
@@ -72,11 +89,18 @@
        onda y no como una lente redonda. */
     '    float f = dist - o.z * VELOCIDAD;',
     '    float anillo = exp(-(f * f) / (2.0 * GROSOR * GROSOR));',
-    '    float queda = max(0.0, 1.0 - o.z / VIDA);',
-    /* Al cuadrado para que se apague deprisa al final y no deje un temblor
-       de fondo que se note aunque ya no toques nada. */
-    '    float fuerza = anillo * queda * queda;',
-    '    float onda = sin(f * 0.17) * fuerza;',
+    /*
+     * La envolvente, que es de donde sale la suavidad.
+     *
+     * Antes era (1 - t/VIDA) al cuadrado: eso pierde fuerza a toda prisa justo
+     * al nacer, que es cuando mas se mira, y la onda se leia como un golpe
+     * seco. Ahora entra con smoothstep -- arranca de cero con pendiente cero,
+     * o sea que aparece en vez de encenderse -- y se va igual de mansa.
+     */
+    '    float queda = clamp(1.0 - o.z / VIDA, 0.0, 1.0);',
+    '    float suave = queda * queda * (3.0 - 2.0 * queda);',
+    '    float nace = smoothstep(0.0, NACER, o.z);',
+    '    float onda = sin(f * K) * anillo * suave * nace;',
     '    empuje += (d / dist) * onda * AMPLITUD;',
     '    cresta += onda;',
     '  }',
@@ -85,7 +109,7 @@
     '  vec3 color = texture2D(u_img, clamp(uv, 0.0, 1.0)).rgb;',
     /* Un poco de luz en la cresta y sombra en el valle: sin esto el relieve no
        se ve, solo se nota que algo se mueve. */
-    '  color += cresta * 0.07;',
+    '  color += cresta * BRILLO;',
     '  gl_FragColor = vec4(color, 1.0);',
     '}',
   ].join('\n');
@@ -190,13 +214,34 @@
       pedirCuadro();
     }
 
-    window.addEventListener('pointermove', function (ev) {
-      if (ultimoX !== null) {
-        var dx = ev.clientX - ultimoX, dy = ev.clientY - ultimoY;
-        if (dx * dx + dy * dy < SEPARACION * SEPARACION) return;
+    /*
+     * La estela se reparte por el camino, no por el evento.
+     *
+     * Un raton rapido manda pocos eventos y muy separados. Soltando una sola
+     * onda donde cae cada uno, la estela salia a trompicones: dos ondas
+     * pegadas si el raton iba lento y un hueco de media pantalla si iba
+     * rapido. Se mide lo andado desde la ultima y se van poniendo cada
+     * SEPARACION px, con tope por evento para que un golpe de lado a lado no
+     * vacie de golpe las doce ranuras.
+     */
+    function rastro(x, y) {
+      if (ultimoX === null) { ultimoX = x; ultimoY = y; soltarOnda(x, y); return; }
+      var dx = x - ultimoX, dy = y - ultimoY;
+      var largo = Math.sqrt(dx * dx + dy * dy);
+      if (largo < SEPARACION) return;
+
+      var cuantas = Math.min(Math.floor(largo / SEPARACION), POR_EVENTO);
+      for (var i = 1; i <= cuantas; i++) {
+        var t = (i * SEPARACION) / largo;
+        soltarOnda(ultimoX + dx * t, ultimoY + dy * t);
       }
-      ultimoX = ev.clientX; ultimoY = ev.clientY;
-      soltarOnda(ev.clientX, ev.clientY);
+      var avance = (cuantas * SEPARACION) / largo;
+      ultimoX += dx * avance;
+      ultimoY += dy * avance;
+    }
+
+    window.addEventListener('pointermove', function (ev) {
+      rastro(ev.clientX, ev.clientY);
     }, { passive: true });
 
     window.addEventListener('pointerdown', function (ev) {
