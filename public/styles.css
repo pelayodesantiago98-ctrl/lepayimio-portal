@@ -72,9 +72,10 @@ body.con-fondo::before {
    * su propia sombra, que oscurece los cuatro píxeles que lo rodean en vez de
    * la pantalla entera.
    */
-  background-image:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0.10) 38%, rgba(0, 0, 0, 0.12) 62%, rgba(0, 0, 0, 0.38) 100%),
-    var(--fondo);
+  /* El velo, aparte de la imagen: cuando el agua esta puesta la foto la pinta
+     el canvas y aqui solo queda el velo. Ver la regla de .agua al final. */
+  --velo: linear-gradient(180deg, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0.10) 38%, rgba(0, 0, 0, 0.12) 62%, rgba(0, 0, 0, 0.38) 100%);
+  background-image: var(--velo), var(--fondo);
   background-size: cover;
   /*
    * El personaje ocupa el 63-90% del ancho de la imagen y el 78-100% del alto.
@@ -128,9 +129,8 @@ body.fondo-claro {
 body.fondo-claro::before {
   /* Un velo mínimo y hacia arriba: sube el contraste en la zona del reloj sin
      lavar la imagen entera. */
-  background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.22) 100%),
-    var(--fondo);
+  --velo: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.22) 100%);
+  background-image: var(--velo), var(--fondo);
 }
 
 body.fondo-claro .reloj { text-shadow: 0 1px 10px rgba(255, 255, 255, 0.6); }
@@ -1159,3 +1159,41 @@ body.entrando.con-fondo::before {
   }
   @keyframes aparecerSuave { from { opacity: 0; } }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   AGUA
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/*
+ * El canvas que ondula la foto, como la pantalla de bloqueo de las Note.
+ *
+ * Va DEBAJO del ::before, no encima. Asi el velo oscuro sigue siendo el mismo
+ * de siempre, con su caso de fondo claro, y el canvas solo se ocupa de la
+ * imagen: pintar la foto por un lado y el velo por otro, cada uno en la capa
+ * que ya le tocaba.
+ *
+ *   -2  canvas: la foto, ondulada
+ *   -1  ::before: el velo
+ *       contenido
+ *
+ * Nace escondido y solo lo enciende agua.js cuando ya tiene WebGL, la imagen
+ * cargada y el primer cuadro pintado. Si algo de eso falla la clase no llega,
+ * el canvas no se ve y el ::before conserva su imagen: la pagina se queda como
+ * estaba, no rota a medias.
+ */
+.agua {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  /* No se toca ni se selecciona: es decorado, y debajo hay iconos que pulsar. */
+  pointer-events: none;
+}
+
+body.con-agua .agua { display: block; }
+
+/* Con el canvas puesto, la imagen la pone el, y aqui se queda solo el velo.
+   Sin esto se verian las dos, la quieta debajo y la ondulada encima. */
+body.con-agua.con-fondo::before { background-image: var(--velo); }

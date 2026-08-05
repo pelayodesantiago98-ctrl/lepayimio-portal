@@ -589,9 +589,11 @@ function renderPage(entries, clima, ajustes, fotos, entrando, perfil) {
   <meta name="description" content="Índice de servicios de lepayimio.es">
   <meta name="theme-color" content="${fondo && fondo.claro ? '#cfe6f7' : '#1b1f3b'}">
   ${fondo ? `<link rel="preload" as="image" href="${esc(fondo.url)}">\n  ` : ''}<link rel="stylesheet" href="/styles.css?v=${versionEstaticos()}">
+  ${fondo ? `<script src="/agua.js?v=${versionDe('agua.js')}" defer></script>` : ''}
 </head>
 <body${clases ? ` class="${clases}"` : ''}>
-  <main class="pantalla">
+${fondo ? `  <canvas class="agua" id="agua" aria-hidden="true"></canvas>
+` : ''}  <main class="pantalla">
     <header class="cabecera">
 ${renderClima(clima, ajustes.clima.lugar)}
       <div class="reloj">
