@@ -3,13 +3,13 @@
  * Agua por encima del fondo.
  *
  * Como la pantalla de bloqueo de las Galaxy Note: el dedo (o el raton) va
- * dejando ondas que empujan la imagen de debajo, con un brillo en la cresta.
+ * dejando ondas que se abren sobre la imagen y se apagan solas.
  *
- * No es un dibujo de ondas encima, es la imagen de verdad desplazada: cada
- * pixel se lee de un sitio un poco corrido segun las ondas que le pillen. Por
- * eso va en WebGL y no en un canvas 2D -- desplazar pixel a pixel una pantalla
- * entera desde JavaScript no da 60 fps en un movil, y esto tiene que ir suave
- * o no merece la pena.
+ * No es un dibujo de ondas encima. Se calcula la ALTURA de una superficie de
+ * agua imaginaria, de ahi su pendiente, y con la pendiente se hacen las dos
+ * cosas que hace el agua de verdad: desviar lo que se ve a traves (refraccion)
+ * y devolver la luz (reflejo). Por eso va en WebGL: eso, pixel a pixel y
+ * sesenta veces por segundo, no lo mueve JavaScript en un movil.
  *
  * Reparto de capas, que es lo que hace que esto no obligue a tocar nada mas:
  *
@@ -37,25 +37,34 @@
   if (!m) return;
 
   /*
-   * Los numeros que dan el caracter del agua. Estan juntos a proposito: subir
-   * AMPLITUD o bajar LONGITUD cambia por completo la sensacion, y conviene
-   * poder probarlo sin bucear por el shader.
+   * Los numeros que dan el caracter del agua.
    *
-   * GROSOR y ENSANCHA son los que deciden si la onda se ve viajar. Un anillo
-   * ancho desde el principio no se lee como expansion por rapido que vaya: lo
-   * que se ve entonces es un bulto que se hincha y se apaga. Estrecho al nacer
-   * y abriendose poco a poco, se ve salir del punto y alejarse.
+   * Van dos trenes por cada toque, uno largo y otro corto, y esa es la razon
+   * de la mitad de los parametros. En agua honda las ondas largas corren mas
+   * que las cortas -- la velocidad va con la raiz de la longitud -- asi que el
+   * grupo se abre en abanico segun viaja en vez de moverse como un bloque. Es
+   * lo que hace que una onda de verdad no parezca un aro de goma.
+   *
+   * La corta ademas se apaga antes: la viscosidad se ceba con las ondas
+   * pequenas. Al final del recorrido solo queda la larga, ancha y suave, que
+   * es justo lo que se ve en un charco.
    */
-  var ONDAS = 12;          // las que caben a la vez; la mas vieja cede su sitio
-  var VIDA = 3.2;          // segundos que tarda una onda en apagarse del todo
-  var VELOCIDAD = 320;     // px por segundo que avanza el frente
-  var LONGITUD = 46;       // px de cresta a cresta
-  var GROSOR = 24;         // ancho del anillo AL NACER, en px
-  var ENSANCHA = 26;       // px que engorda el anillo por cada segundo de viaje
-  var DILUCION = 150;      // px a los que la onda ha perdido la mitad de fuerza
-  var AMPLITUD = 12;       // cuanto empuja la imagen, en px
-  var BRILLO = 0.06;       // luz en la cresta
-  var NACER = 0.12;        // segundos que tarda una onda en tomar cuerpo
+  var ONDAS = 12;          // toques vivos a la vez; el mas viejo cede su sitio
+  var VIDA = 3.4;          // segundos hasta que un toque se apaga del todo
+
+  var LARGA = { onda: 68, velocidad: 350, peso: 1.00, freno: 0.75 };
+  var CORTA = { onda: 29, velocidad: 225, peso: 0.42, freno: 2.30 };
+
+  var GROSOR = 26;         // ancho del grupo al nacer, en px
+  var ENSANCHA = 30;       // px que engorda el grupo por cada segundo de viaje
+  var DILUCION = 170;      // px a los que ha perdido la mitad de la fuerza
+  var ALTURA = 7.0;        // altura de la ola, en px (manda en todo lo demas)
+  var REFRACCION = 1.35;   // cuanto desvia la pendiente lo que se ve debajo
+  var REFLEJO = 0.16;      // fuerza del brillo especular
+  var DUREZA = 48.0;       // lo apretado que sale ese brillo
+  var NACER = 0.10;        // segundos que tarda un toque en tomar cuerpo
+  var CORTE = 3.0;         // a cuantos anchos de grupo se deja de calcular
+
   var SEPARACION = 20;     // px de camino entre onda y onda de la estela
   var POR_EVENTO = 3;      // tope de ondas que puede soltar un solo movimiento
 
@@ -64,82 +73,141 @@
     'void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }',
   ].join('\n');
 
+  function num(v) { return v.toFixed(4); }
+
   var FS = [
+    /* highp donde lo haya. Aqui hace falta de verdad: las distancias van en
+       pixeles de pantalla y en mediump una resta de dos numeros de cuatro
+       cifras pierde el pico, que es justo lo que decide donde cae la cresta.
+       Donde no exista, mediump y a correr: el corte por distancia mantiene los
+       numeros pequenos dentro del tren, asi que aguanta. */
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+    'precision highp float;',
+    '#else',
     'precision mediump float;',
+    '#endif',
     'uniform sampler2D u_img;',
     'uniform vec2 u_escala;',    // tamano de la imagen ya recortada a "cover"
     'uniform vec2 u_offset;',    // y donde empieza, para clavar el encuadre del CSS
     'uniform vec3 u_ondas[' + ONDAS + '];',   // x, y, edad en segundos (-1 = libre)
-    'const float VIDA = ' + VIDA.toFixed(2) + ';',
-    'const float VELOCIDAD = ' + VELOCIDAD.toFixed(1) + ';',
-    'const float GROSOR = ' + GROSOR.toFixed(1) + ';',
-    'const float ENSANCHA = ' + ENSANCHA.toFixed(1) + ';',
-    'const float DILUCION = ' + DILUCION.toFixed(1) + ';',
-    'const float AMPLITUD = ' + AMPLITUD.toFixed(1) + ';',
-    'const float BRILLO = ' + BRILLO.toFixed(3) + ';',
-    'const float NACER = ' + NACER.toFixed(2) + ';',
-    'const float K = ' + (2.0 * Math.PI / LONGITUD).toFixed(6) + ';',   // 2*pi/LONGITUD
+
+    'const float VIDA = ' + num(VIDA) + ';',
+    'const float GROSOR = ' + num(GROSOR) + ';',
+    'const float ENSANCHA = ' + num(ENSANCHA) + ';',
+    'const float DILUCION = ' + num(DILUCION) + ';',
+    'const float ALTURA = ' + num(ALTURA) + ';',
+    'const float REFRACCION = ' + num(REFRACCION) + ';',
+    'const float REFLEJO = ' + num(REFLEJO) + ';',
+    'const float DUREZA = ' + num(DUREZA) + ';',
+    'const float NACER = ' + num(NACER) + ';',
+    'const float CORTE = ' + num(CORTE) + ';',
+
+    'const float K1 = ' + num(2 * Math.PI / LARGA.onda) + ';',
+    'const float V1 = ' + num(LARGA.velocidad) + ';',
+    'const float P1 = ' + num(LARGA.peso) + ';',
+    'const float F1 = ' + num(LARGA.freno) + ';',
+    'const float K2 = ' + num(2 * Math.PI / CORTA.onda) + ';',
+    'const float V2 = ' + num(CORTA.velocidad) + ';',
+    'const float P2 = ' + num(CORTA.peso) + ';',
+    'const float F2 = ' + num(CORTA.freno) + ';',
+
+    /*
+     * Un tren: devuelve su altura y cuanto sube o baja por cada pixel que te
+     * alejas del centro. La derivada sale a mano y no restando dos muestras
+     * vecinas, que costaria el doble y saldria con escalones.
+     *
+     * Los dos sumandos son la regla del producto sobre sin(k f) * campana(f):
+     * el primero es la onda dentro del grupo, el segundo el borde del grupo.
+     */
+    'vec2 tren(float f, float grosor, float k, float peso) {',
+    '  float campana = exp(-(f * f) / (2.0 * grosor * grosor));',
+    '  float s = sin(k * f);',
+    '  float c = cos(k * f);',
+    '  float h = peso * s * campana;',
+    '  float dh = peso * campana * (k * c - s * f / (grosor * grosor));',
+    '  return vec2(h, dh);',
+    '}',
+
     'void main() {',
     '  vec2 p = gl_FragCoord.xy;',
-    '  vec2 empuje = vec2(0.0);',
-    '  float cresta = 0.0;',
+    '  vec2 pendiente = vec2(0.0);',
+
     '  for (int i = 0; i < ' + ONDAS + '; i++) {',
     '    vec3 o = u_ondas[i];',
     '    if (o.z < 0.0) continue;',
+
     '    vec2 d = p - o.xy;',
     '    float dist = length(d) + 0.001;',
-    /*
-     * Un anillo que sale del punto y se va.
-     *
-     * radio es donde esta la cresta ahora mismo; f, lo lejos que cae este
-     * pixel de ella. Fuera del anillo no se toca nada, y por eso se lee como
-     * una onda que viaja y no como una lente que se enciende y se apaga.
-     */
-    '    float radio = o.z * VELOCIDAD;',
-    '    float f = dist - radio;',
-    /*
-     * El paquete engorda segun viaja, como el aro de una piedra en un charco.
-     * Nace estrecho -- por eso se ve salir de un punto -- y se va abriendo.
-     *
-     * Aqui estaba el fallo de la version anterior: el anillo era ancho desde
-     * el principio (+-156 px) y en un segundo el frente solo recorria vez y
-     * media su propio ancho, asi que no se veia viajar, se veia hincharse y
-     * desaparecer. Estrecho al nacer, la misma velocidad ya se lee como
-     * expansion.
-     */
     '    float grosor = GROSOR + o.z * ENSANCHA;',
-    '    float anillo = exp(-(f * f) / (2.0 * grosor * grosor));',
+
     /*
-     * Y se diluye al expandirse.
+     * Fuera del grupo no se calcula nada.
      *
-     * Es lo que hace que parezca agua: la misma sacudida repartida en una
-     * circunferencia cada vez mas larga toca a menos por cada trozo, asi que
-     * el aro se va quedando sin fuerza segun crece. Sin esto la onda llegaba
-     * al borde de la pantalla igual de marcada que al nacer, que es justo lo
-     * que no hace el agua.
+     * A tres anchos de la cresta la campana vale 0,0001: da igual, pero cuesta
+     * lo mismo. Con esto cada pixel solo hace cuentas por los toques cuyo aro
+     * le pasa por encima, que casi siempre son uno o ninguno, y de ahi sale
+     * poder tener doce toques y dos trenes cada uno sin ahogar a un movil.
      */
-    '    float dilucion = DILUCION / (DILUCION + radio);',
+    '    float lejos = min(abs(dist - o.z * V1), abs(dist - o.z * V2));',
+    '    if (lejos > grosor * CORTE) continue;',
+
     /*
-     * La envolvente del tiempo, para que aparezca y se vaya con calma.
-     *
-     * smoothstep arranca de cero con pendiente cero: la onda aparece en vez de
-     * encenderse. Antes era (1 - t/VIDA) al cuadrado, que perdia el 29% en los
-     * tres primeros decimos -- justo cuando se esta mirando -- y se leia como
-     * un golpe seco.
+     * Lo que apaga la onda, en tres tiempos:
+     *  - nace: aparece en vez de encenderse de golpe.
+     *  - vejez: se va con calma al final de su vida.
+     *  - dilucion: la misma sacudida repartida en una circunferencia cada vez
+     *    mas larga toca a menos por cada trozo. Es lo que hace que el aro
+     *    llegue apagado al borde de la pantalla, como en el agua.
      */
-    '    float queda = clamp(1.0 - o.z / VIDA, 0.0, 1.0);',
-    '    float suave = queda * queda * (3.0 - 2.0 * queda);',
     '    float nace = smoothstep(0.0, NACER, o.z);',
-    '    float onda = sin(f * K) * anillo * dilucion * suave * nace;',
-    '    empuje += (d / dist) * onda * AMPLITUD;',
-    '    cresta += onda;',
+    '    float queda = clamp(1.0 - o.z / VIDA, 0.0, 1.0);',
+    '    float vejez = queda * queda * (3.0 - 2.0 * queda);',
+    '    float comun = nace * vejez;',
+
+    '    float d1 = DILUCION / (DILUCION + o.z * V1);',
+    '    float d2 = DILUCION / (DILUCION + o.z * V2);',
+    // La viscosidad se ceba con la onda corta: F2 es mas del triple que F1.
+    '    float a1 = comun * d1 * exp(-F1 * o.z);',
+    '    float a2 = comun * d2 * exp(-F2 * o.z);',
+
+    '    vec2 t1 = tren(dist - o.z * V1, grosor, K1, P1 * a1);',
+    '    vec2 t2 = tren(dist - o.z * V2, grosor, K2, P2 * a2);',
+
+    '    pendiente += (d / dist) * (t1.y + t2.y);',
     '  }',
-    '  vec2 uv = (p + empuje - u_offset) / u_escala;',
+
+    /*
+     * De la pendiente sale todo lo demas.
+     *
+     * La normal de la superficie es (-pendiente, 1) normalizada. La imagen se
+     * desvia siguiendo esa normal, que es como se dobla la luz al atravesar el
+     * agua: lo mas torcido queda en las cuestas de la ola, no en lo alto de la
+     * cresta. Empujar segun la altura -- que era lo que hacia esto antes --
+     * mueve la imagen justo donde el agua no la mueve, y por eso se leia como
+     * una lente y no como agua.
+     */
+    '  vec3 normal = normalize(vec3(-pendiente * ALTURA, 1.0));',
+    '  vec2 uv = (p + normal.xy * (ALTURA * REFRACCION * 6.0) - u_offset) / u_escala;',
     '  uv.y = 1.0 - uv.y;',      // la imagen viene del reves respecto a WebGL
-    '  vec3 color = texture2D(u_img, clamp(uv, 0.0, 1.0)).rgb;',
-    /* Un poco de luz en la cresta y sombra en el valle: sin esto el relieve no
-       se ve, solo se nota que algo se mueve. */
-    '  color += cresta * BRILLO;',
+    '  vec3 color = texture2D(u_img, clamp(uv, 0.001, 0.999)).rgb;',
+
+    /*
+     * El brillo, tambien de la normal y no de la altura.
+     *
+     * Blinn-Phong con una luz alta y a la izquierda: se enciende donde la
+     * superficie se inclina hacia ella, o sea en filos finos que corren con la
+     * ola. Sumar luz en las crestas, como se hacia antes, sale como un halo
+     * plano que delata que no hay relieve.
+     */
+    '  vec3 luz = normalize(vec3(-0.35, 0.62, 0.70));',
+    '  vec3 media = normalize(luz + vec3(0.0, 0.0, 1.0));',
+    '  float brillo = pow(max(dot(normal, media), 0.0), DUREZA) * REFLEJO;',
+
+    /* Y una pizca de sombra en el lado contrario, que es lo que da volumen:
+       sin ella el agua se ve iluminada pero plana. */
+    '  float sombra = clamp(dot(normal.xy, luz.xy) * 0.55, -0.12, 0.12);',
+
+    '  color = color * (1.0 + sombra) + brillo;',
     '  gl_FragColor = vec4(color, 1.0);',
     '}',
   ].join('\n');
