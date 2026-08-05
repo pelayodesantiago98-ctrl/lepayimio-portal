@@ -41,19 +41,21 @@
    * AMPLITUD o bajar LONGITUD cambia por completo la sensacion, y conviene
    * poder probarlo sin bucear por el shader.
    *
-   * La primera version salia rizada en vez de fluida, y era cosa de tres:
-   * la onda medía 37 px de cresta a cresta, el anillo era estrecho y la
-   * envolvente perdia casi toda la fuerza nada mas nacer. Ahora la onda es
-   * larga, el anillo ancho y la fuerza entra y sale con calma.
+   * GROSOR y ENSANCHA son los que deciden si la onda se ve viajar. Un anillo
+   * ancho desde el principio no se lee como expansion por rapido que vaya: lo
+   * que se ve entonces es un bulto que se hincha y se apaga. Estrecho al nacer
+   * y abriendose poco a poco, se ve salir del punto y alejarse.
    */
   var ONDAS = 12;          // las que caben a la vez; la mas vieja cede su sitio
-  var VIDA = 2.8;          // segundos que tarda una onda en apagarse del todo
-  var VELOCIDAD = 240;     // px por segundo que avanza el frente
-  var LONGITUD = 63;       // px de cresta a cresta
-  var GROSOR = 78;         // ancho del anillo, en px
-  var AMPLITUD = 10;       // cuanto empuja la imagen, en px
-  var BRILLO = 0.05;       // luz en la cresta
-  var NACER = 0.18;        // segundos que tarda una onda en tomar cuerpo
+  var VIDA = 3.2;          // segundos que tarda una onda en apagarse del todo
+  var VELOCIDAD = 320;     // px por segundo que avanza el frente
+  var LONGITUD = 46;       // px de cresta a cresta
+  var GROSOR = 24;         // ancho del anillo AL NACER, en px
+  var ENSANCHA = 26;       // px que engorda el anillo por cada segundo de viaje
+  var DILUCION = 150;      // px a los que la onda ha perdido la mitad de fuerza
+  var AMPLITUD = 12;       // cuanto empuja la imagen, en px
+  var BRILLO = 0.06;       // luz en la cresta
+  var NACER = 0.12;        // segundos que tarda una onda en tomar cuerpo
   var SEPARACION = 20;     // px de camino entre onda y onda de la estela
   var POR_EVENTO = 3;      // tope de ondas que puede soltar un solo movimiento
 
@@ -71,6 +73,8 @@
     'const float VIDA = ' + VIDA.toFixed(2) + ';',
     'const float VELOCIDAD = ' + VELOCIDAD.toFixed(1) + ';',
     'const float GROSOR = ' + GROSOR.toFixed(1) + ';',
+    'const float ENSANCHA = ' + ENSANCHA.toFixed(1) + ';',
+    'const float DILUCION = ' + DILUCION.toFixed(1) + ';',
     'const float AMPLITUD = ' + AMPLITUD.toFixed(1) + ';',
     'const float BRILLO = ' + BRILLO.toFixed(3) + ';',
     'const float NACER = ' + NACER.toFixed(2) + ';',
@@ -84,23 +88,49 @@
     '    if (o.z < 0.0) continue;',
     '    vec2 d = p - o.xy;',
     '    float dist = length(d) + 0.001;',
-    /* El frente se aleja del centro y el anillo se difumina segun se va: lo
-       de fuera del anillo no se toca, que es lo que hace que se lea como una
-       onda y no como una lente redonda. */
-    '    float f = dist - o.z * VELOCIDAD;',
-    '    float anillo = exp(-(f * f) / (2.0 * GROSOR * GROSOR));',
     /*
-     * La envolvente, que es de donde sale la suavidad.
+     * Un anillo que sale del punto y se va.
      *
-     * Antes era (1 - t/VIDA) al cuadrado: eso pierde fuerza a toda prisa justo
-     * al nacer, que es cuando mas se mira, y la onda se leia como un golpe
-     * seco. Ahora entra con smoothstep -- arranca de cero con pendiente cero,
-     * o sea que aparece en vez de encenderse -- y se va igual de mansa.
+     * radio es donde esta la cresta ahora mismo; f, lo lejos que cae este
+     * pixel de ella. Fuera del anillo no se toca nada, y por eso se lee como
+     * una onda que viaja y no como una lente que se enciende y se apaga.
+     */
+    '    float radio = o.z * VELOCIDAD;',
+    '    float f = dist - radio;',
+    /*
+     * El paquete engorda segun viaja, como el aro de una piedra en un charco.
+     * Nace estrecho -- por eso se ve salir de un punto -- y se va abriendo.
+     *
+     * Aqui estaba el fallo de la version anterior: el anillo era ancho desde
+     * el principio (+-156 px) y en un segundo el frente solo recorria vez y
+     * media su propio ancho, asi que no se veia viajar, se veia hincharse y
+     * desaparecer. Estrecho al nacer, la misma velocidad ya se lee como
+     * expansion.
+     */
+    '    float grosor = GROSOR + o.z * ENSANCHA;',
+    '    float anillo = exp(-(f * f) / (2.0 * grosor * grosor));',
+    /*
+     * Y se diluye al expandirse.
+     *
+     * Es lo que hace que parezca agua: la misma sacudida repartida en una
+     * circunferencia cada vez mas larga toca a menos por cada trozo, asi que
+     * el aro se va quedando sin fuerza segun crece. Sin esto la onda llegaba
+     * al borde de la pantalla igual de marcada que al nacer, que es justo lo
+     * que no hace el agua.
+     */
+    '    float dilucion = DILUCION / (DILUCION + radio);',
+    /*
+     * La envolvente del tiempo, para que aparezca y se vaya con calma.
+     *
+     * smoothstep arranca de cero con pendiente cero: la onda aparece en vez de
+     * encenderse. Antes era (1 - t/VIDA) al cuadrado, que perdia el 29% en los
+     * tres primeros decimos -- justo cuando se esta mirando -- y se leia como
+     * un golpe seco.
      */
     '    float queda = clamp(1.0 - o.z / VIDA, 0.0, 1.0);',
     '    float suave = queda * queda * (3.0 - 2.0 * queda);',
     '    float nace = smoothstep(0.0, NACER, o.z);',
-    '    float onda = sin(f * K) * anillo * suave * nace;',
+    '    float onda = sin(f * K) * anillo * dilucion * suave * nace;',
     '    empuje += (d / dist) * onda * AMPLITUD;',
     '    cresta += onda;',
     '  }',
