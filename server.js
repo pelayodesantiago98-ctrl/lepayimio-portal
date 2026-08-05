@@ -230,6 +230,13 @@ const ICONOS = {
      dos sentidos y conviene que se lean como pareja. */
   bajar: 'M12 15.2l-5.5-5.5h3.6V3.5h3.8v6.2h3.6L12 15.2zM4.5 16.4h15v3.1a1.5 1.5 0 01-1.5 1.5H6a1.5 1.5 0 01-1.5-1.5v-3.1z',
   carpeta: 'M3 5.5h6.2l1.8 2.1h10V19a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 19V5.5z',
+  /* Fotos: la montana y el sol dentro del marco, que es como se dibuja una
+     galeria en todas partes desde hace treinta anos. */
+  fotos: 'M3.5 4.5h17A1.5 1.5 0 0122 6v12a1.5 1.5 0 01-1.5 1.5h-17A1.5 1.5 0 012 18V6a1.5 1.5 0 011.5-1.5zm13 3.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zM3.6 17.9h16.8v-2.3l-4.7-4.4-4.6 4.3-2.6-2.2-4.9 4.1v.5z',
+  /* Documentos: una hoja con su esquina doblada y renglones. */
+  documentos: 'M6.5 2h7.2L19 7.3V20a2 2 0 01-2 2H6.5a2 2 0 01-2-2V4a2 2 0 012-2zm6.6 1.6v4.2h4.1l-4.1-4.2zM7.6 11h8.8v1.6H7.6V11zm0 3.5h8.8v1.6H7.6v-1.6zm0 3.5h5.6v1.6H7.6V18z',
+  /* Archivos: cajones apilados, que es lo que es: cosas guardadas por cajas. */
+  archivos: 'M3.2 4.4h17.6a1.2 1.2 0 011.2 1.2v3.2a1.2 1.2 0 01-1.2 1.2H3.2A1.2 1.2 0 012 8.8V5.6a1.2 1.2 0 011.2-1.2zm6 1.9v1.8h5.6V6.3H9.2zM3.2 13.9h17.6a1.2 1.2 0 011.2 1.2v3.3a1.2 1.2 0 01-1.2 1.2H3.2A1.2 1.2 0 012 18.4v-3.3a1.2 1.2 0 011.2-1.2zm6 1.9v1.9h5.6v-1.9H9.2z',
 };
 
 /*
@@ -254,6 +261,9 @@ const COLORES = {
      bola roja son lo que tiene que destacar, y sobre un azul oscuro destacan;
      el violeta que llevaba antes competia con ellas. */
   arcade:  ['#5a64ae', '#12143c'],
+  /* Verde para los documentos: en la rejilla ya hay azul, violeta, carmin,
+     cielo y ambar, y hacia falta algo que no se confundiera con ninguno. */
+  hoja:    ['#5fd39a', '#1f7a52'],
 };
 
 const iconoDe = (nombre) => ICONOS[nombre] || ICONOS.carpeta;
