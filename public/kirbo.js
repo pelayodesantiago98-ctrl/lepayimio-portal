@@ -61,6 +61,12 @@
     /* El reflejo: la misma imagen del reves, borrosa y desvanecida hacia abajo,
        con su propio vaiven un poco por detras. El agua no devuelve una copia
        quieta. */
+    /* El reflejo va dentro de una caja con recorte: asi solo asoma la parte de
+       abajo -- el flotador tocando el agua -- y no el cuerpo entero del reves,
+       que se leia como una segunda copia mas que como un reflejo. */
+    var cajaReflejo = document.createElement('div');
+    cajaReflejo.className = 'reflejo-caja';
+
     var reflejo = document.createElement('img');
     reflejo.className = 'reflejo';
     reflejo.src = IMG;
@@ -68,7 +74,8 @@
     reflejo.draggable = false;
     reflejo.setAttribute('aria-hidden', 'true');
 
-    caja.appendChild(reflejo);
+    cajaReflejo.appendChild(reflejo);
+    caja.appendChild(cajaReflejo);
     caja.appendChild(cuerpo);
     document.body.appendChild(caja);
 
@@ -76,6 +83,19 @@
     var giroSuave = 0;
     var alto = LADO;
     var fase = Math.random() * 6.283;
+
+    /*
+     * Cuanto oleaje se le nota, de 0 a 1.
+     *
+     * Un golpe lo pone a cero y vuelve a 1 poco a poco. El vaiven de la ola
+     * tiene sentido en algo que flota quieto, pero encima de un disco que
+     * acaba de salir disparado se lee como un temblor: dos movimientos a la
+     * vez que no tienen nada que ver el uno con el otro.
+     *
+     * Ademas baja solo mientras se desplaza rapido, asi que se recupera segun
+     * frena, y para cuando esta parado ya vuelve a mecerse del todo.
+     */
+    var calma = 1;
 
     var arrastrando = false;
     var agarreX = 0, agarreY = 0;
@@ -190,6 +210,7 @@
                 y = Math.max(l2.minY, Math.min(l2.maxY, y + ny * (alcance - dentro)));
               }
 
+              calma = 0;              // se corta el vaiven; vuelve solo
               miOnda(x, y + alto * 0.3);
               caja.classList.add('golpeado');
               clearTimeout(caja._t);
@@ -241,6 +262,7 @@
       try { caja.releasePointerCapture(ev.pointerId); } catch (e) {}
       var v = Math.sqrt(vx * vx + vy * vy);
       if (v > TOPE) { vx = vx / v * TOPE; vy = vy / v * TOPE; }
+      calma = 0;
       miOnda(x, y + alto * 0.3);
       pAntes = null;      // que el mismo gesto no cuente ademas como golpe
     }
@@ -284,10 +306,22 @@
         if (desdeOnda > 130) { desdeOnda = 0; miOnda(x, y + alto * 0.3); }
       }
 
-      /* El oleaje: sube y baja siempre, lo toque alguien o no. Quieto del todo
-         parecia pegado a un cristal. */
-      var ola = Math.sin(reloj * OLA_LENTA * 6.283 + fase)
-              + Math.sin(reloj * OLA_RAPIDA * 6.283 + fase * 1.7) * 0.45;
+      /*
+       * El oleaje: sube y baja siempre que este tranquilo, lo toque alguien o
+       * no -- quieto del todo parecia pegado a un cristal --, pero se calla
+       * mientras va lanzado.
+       *
+       * La recuperacion tarda unos cuatro segundos, y ademas se frena sola
+       * mientras se mueve rapido: asi el vaiven vuelve segun va parando, en vez
+       * de aparecer de golpe a mitad del deslizamiento.
+       */
+      var rapidez = Math.sqrt(vx * vx + vy * vy);
+      var techo = 1 / (1 + rapidez / 130);
+      calma += (Math.min(1, techo) - calma) * Math.min(1, dt / 4);
+      if (calma < 0) calma = 0;
+
+      var ola = (Math.sin(reloj * OLA_LENTA * 6.283 + fase)
+               + Math.sin(reloj * OLA_RAPIDA * 6.283 + fase * 1.7) * 0.45) * calma;
       var subida = ola * OLA_ALTA + s.altura * BAMBOLEO;
 
       var objetivo = Math.max(-20, Math.min(20, s.pendX * GIRO)) + ola * BALANCEO;

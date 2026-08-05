@@ -1248,7 +1248,8 @@ body.con-agua.con-fondo::before { background-image: var(--velo); }
 #kirbo.puesto { opacity: 1; }
 #kirbo.agarrado { cursor: grabbing; }
 
-#kirbo img {
+#kirbo > .cuerpo,
+#kirbo .reflejo {
   position: absolute;
   top: 0;
   left: 0;
@@ -1281,13 +1282,35 @@ body.con-agua.con-fondo::before { background-image: var(--velo); }
  * Va detras del cuerpo en el DOM, asi que se pinta debajo sin pelearse por el
  * z-index.
  */
+/*
+ * La caja recorta el reflejo a un trozo de la altura del cuerpo.
+ *
+ * Antes se reflejaba entero del reves y no se leia como un reflejo, sino como
+ * una segunda copia colgando: lo que devuelve el agua es lo que tiene justo
+ * debajo -- el flotador y poco mas -- y se pierde enseguida.
+ */
+.reflejo-caja {
+  position: absolute;
+  top: 86%;
+  left: 0;
+  width: 100%;
+  height: 30%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .reflejo {
-  top: 88%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
   opacity: 0.3;
-  filter: blur(1.6px);
+  filter: blur(1.7px);
+  /* Se voltea desde su borde de arriba, asi que lo que cae dentro del recorte
+     es la parte de abajo del original: justo lo que toca el agua. */
   transform-origin: 50% 0;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 78%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.25) 45%, transparent 78%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.3) 45%, transparent 92%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.3) 45%, transparent 92%);
   pointer-events: none;
 }
 
