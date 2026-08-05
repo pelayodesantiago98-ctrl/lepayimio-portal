@@ -245,6 +245,12 @@ const COLORES = {
      al marrón oscuro del lomo. Un icono con imagen encima necesita un fondo
      que la acompañe, no uno que compita con ella. */
   cuero:   ['#9c7f5e', '#453629'],
+  /* Arcade: mismo criterio que el cuero, sacado de la propia imagen del
+     joystick. Sus azules son el #464F94 de la base y el #02012B de la cruceta,
+     asi que el degradado va de uno a otro. La base color crema del dibujo y la
+     bola roja son lo que tiene que destacar, y sobre un azul oscuro destacan;
+     el violeta que llevaba antes competia con ellas. */
+  arcade:  ['#5a64ae', '#12143c'],
 };
 
 const iconoDe = (nombre) => ICONOS[nombre] || ICONOS.carpeta;
