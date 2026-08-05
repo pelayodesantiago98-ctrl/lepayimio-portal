@@ -40,9 +40,9 @@
   var OLA_RAPIDA = 0.41;
   var BALANCEO = 2.6;      // grados que se inclina con el oleaje
 
-  var MECEO = 150;         // cuanto le mueven las ondas que pasan
-  var BAMBOLEO = 1.6;      // cuanto le suben
-  var GIRO = 22;
+  var MECEO = 110;         // cuanto le mueven las ondas que pasan
+  var BAMBOLEO = 0.9;      // cuanto le suben
+  var GIRO = 13;
   var BLANDURA = 0.05;     // cuanto se aplasta y se estira
   var ESTELA = 30;         // px entre onda y onda cuando se desplaza
 
@@ -303,7 +303,9 @@
         else if (y > l.maxY) { y = l.maxY; vy = -Math.abs(vy) * REBOTE; miOnda(x, y + alto * 0.3); }
 
         desdeOnda += Math.sqrt(vx * vx + vy * vy) * dt;
-        if (desdeOnda > 130) { desdeOnda = 0; miOnda(x, y + alto * 0.3); }
+        /* Antes cada 130 px. Cada onda que suelta le vuelve a mecer a el, asi
+           que soltar menos es tambien moverse menos. */
+        if (desdeOnda > 300) { desdeOnda = 0; miOnda(x, y + alto * 0.3); }
       }
 
       /*
@@ -317,20 +319,31 @@
        */
       var rapidez = Math.sqrt(vx * vx + vy * vy);
       var techo = 1 / (1 + rapidez / 130);
-      calma += (Math.min(1, techo) - calma) * Math.min(1, dt / 4);
+      calma += (Math.min(1, techo) - calma) * Math.min(1, dt / 5);
       if (calma < 0) calma = 0;
 
-      var ola = (Math.sin(reloj * OLA_LENTA * 6.283 + fase)
-               + Math.sin(reloj * OLA_RAPIDA * 6.283 + fase * 1.7) * 0.45) * calma;
-      var subida = ola * OLA_ALTA + s.altura * BAMBOLEO;
+      /*
+       * La calma apaga TODO lo que le mece, no solo el oleaje de fondo.
+       *
+       * Aqui estaba el fallo de la version anterior: se apagaba el vaiven
+       * propio pero seguia respondiendo a las ondas del agua, y justo al
+       * golpearle nace una onda debajo de el. Resultado: al darle se meneaba
+       * MAS que en reposo -- medido, 11,2 grados de balanceo contra 4,3 --
+       * que es exactamente lo contrario de lo que se buscaba.
+       */
+      var olaBase = Math.sin(reloj * OLA_LENTA * 6.283 + fase)
+                  + Math.sin(reloj * OLA_RAPIDA * 6.283 + fase * 1.7) * 0.45;
 
-      var objetivo = Math.max(-20, Math.min(20, s.pendX * GIRO)) + ola * BALANCEO;
+      var ola = olaBase * calma;
+      var subida = (olaBase * OLA_ALTA + s.altura * BAMBOLEO) * calma;
+
+      var objetivo = (Math.max(-20, Math.min(20, s.pendX * GIRO)) + olaBase * BALANCEO) * calma;
       giroSuave += (objetivo - giroSuave) * Math.min(1, dt * 6);
 
       /* Se aplasta a lo ancho justo lo que se estira a lo alto, que es como se
          deforma algo con volumen: escalando los dos ejes igual no pareceria
          blando, pareceria que se acerca y se aleja. */
-      var d = BLANDURA * (ola * 0.6 + Math.max(-1, Math.min(1, s.altura * 0.5)) * 0.8);
+      var d = BLANDURA * (olaBase * 0.6 + Math.max(-1, Math.min(1, s.altura * 0.5)) * 0.8) * calma;
 
       /* Sin redondear a pixeles enteros: a las velocidades bajas el redondeo
          deja cinco cuadros en el mismo sitio y salta al sexto, y eso se ve como
