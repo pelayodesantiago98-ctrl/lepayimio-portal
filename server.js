@@ -478,10 +478,6 @@ ${p.rol === 'dueño' ? `        <hr>
         <button type="button" role="menuitem" data-abre="usuarios">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a3 3 0 100-6 3 3 0 000 6zm-8 0a3 3 0 100-6 3 3 0 000 6zm0 2c-2.7 0-6 1.3-6 4v2h12v-2c0-2.7-3.3-4-6-4zm8 0c-.6 0-1.3.1-2 .2 1.2.9 2 2.1 2 3.8v2h6v-2c0-2.7-3.3-4-6-4z"/></svg>
           Administrar usuarios
-        </button>
-        <button type="button" role="menuitem" data-abre="crear">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12.6a4.3 4.3 0 110-8.6 4.3 4.3 0 010 8.6zm0 1.9c3 0 5.6 1.2 6.7 2.9H3.3c1.1-1.7 3.7-2.9 6.7-2.9zM18 8h2v3h3v2h-3v3h-2v-3h-3v-2h3V8z"/></svg>
-          Crear usuario
         </button>` : ''}
         <hr>
         <form method="post" action="/salir">
@@ -568,41 +564,33 @@ ${p.rol === 'dueño' ? `        <hr>
       </div>
 
       <!-- ── Administrar usuarios (solo dueño) ───────────────────────── -->
-      <div class="hoja" id="hoja-usuarios" role="dialog" aria-modal="true" aria-labelledby="t-usuarios" hidden>
+      <div class="hoja hoja-admin" id="hoja-usuarios" role="dialog" aria-modal="true"
+           aria-labelledby="t-usuarios" hidden>
         <div class="hoja-barra">
           <b id="t-usuarios">Administrar usuarios</b>
-          <button type="button" class="cerrar" data-cierra>Hecho</button>
+          <div class="barra-admin">
+            <button type="button" id="tema-admin" class="btn-tema"
+                    aria-label="Cambiar entre claro y oscuro"
+                    title="Cambiar entre claro y oscuro">
+              <svg class="icono-sol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17a5 5 0 110-10 5 5 0 010 10zm0-13.2a1 1 0 01-1-1V1.6a1 1 0 112 0v1.2a1 1 0 01-1 1zm0 18.6a1 1 0 01-1-1v-1.2a1 1 0 112 0v1.2a1 1 0 01-1 1zM3.8 13H2.6a1 1 0 110-2h1.2a1 1 0 110 2zm18.6 0h-1.2a1 1 0 110-2h1.2a1 1 0 110 2zM5.6 6.9L4.8 6a1 1 0 011.4-1.4l.9.8A1 1 0 015.6 6.9zm12.4 12.5l-.9-.9a1 1 0 011.4-1.4l.9.9a1 1 0 01-1.4 1.4zm-12.4 0a1 1 0 01-.8-1.7l.9-.9a1 1 0 011.4 1.4l-.9.9a1 1 0 01-.6.3zM18 6.9a1 1 0 01-.7-1.7l.9-.8A1 1 0 0119.6 6l-.9.8a1 1 0 01-.7.1z"/></svg>
+              <svg class="icono-luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.3 21.5a9.5 9.5 0 01-1.1-19A8 8 0 0021.5 13.2a9.5 9.5 0 01-9.2 8.3z"/></svg>
+            </button>
+            <button type="button" class="cerrar" data-cierra>Hecho</button>
+          </div>
         </div>
         <div class="hoja-cuerpo">
           <div class="aviso" id="aviso-usuarios" hidden></div>
-          <p class="nota">El rol de <b>dueño</b> puede administrar usuarios; el de
-             <b>user</b>, solo usar los servicios. Cambiar el rol o la contraseña de
-             alguien le cierra la sesión en todas partes.</p>
-          <div id="lista-usuarios"></div>
+
+          <div id="admin-lista">
+            <button type="button" class="btn-suave bloque" id="admin-nuevo">Nuevo usuario</button>
+            <div id="lista-usuarios"></div>
+          </div>
+
+          <!-- La ficha y el alta se pintan desde el guion: llevan nombres que
+               escribe una persona y se montan con textContent, nunca con HTML. -->
+          <div id="admin-ficha" hidden></div>
         </div>
       </div>
-
-      <!-- ── Crear usuario (solo dueño) ──────────────────────────────── -->
-      <div class="hoja" id="hoja-crear" role="dialog" aria-modal="true" aria-labelledby="t-crear" hidden>
-        <div class="hoja-barra">
-          <b id="t-crear">Crear usuario</b>
-          <button type="button" class="cerrar" data-cierra>Hecho</button>
-        </div>
-        <div class="hoja-cuerpo">
-          <div class="aviso" id="aviso-crear" hidden></div>
-          <p class="grupo-titulo">Datos de la cuenta</p>
-          <input type="text" id="n-usuario" placeholder="Nombre de usuario"
-                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <input type="password" id="n-clave" placeholder="Contraseña (mínimo 8)" autocomplete="new-password">
-          <label class="linea-check">
-            <input type="checkbox" id="n-dueno"> Darle también el mando (rol dueño)
-          </label>
-          <p class="nota">Se crea también su cuenta de <b>Jellyfin</b> con esa misma
-             contraseña. En l-games, l-tcg y l-notes la ficha se crea sola la primera
-             vez que entre.</p>
-          <button type="button" class="btn-suave bloque" id="crear-usuario">Crear usuario</button>
-          <div id="parte-alta"></div>
-        </div>
       </div>
     </div>`;
 }
@@ -784,7 +772,7 @@ ${renderPerfil(perfil, ajustes.fotos.segundos)}
           hojas[i].hidden = hojas[i].id !== 'hoja-' + cual;
         }
         if (cual === 'imagenes') pintarFotos();
-        if (cual === 'usuarios') pintarUsuarios();
+        if (cual === 'usuarios') verLista();
       }
       function cerrarHojas() {
         velo.hidden = true;
@@ -944,6 +932,322 @@ ${renderPerfil(perfil, ajustes.fotos.segundos)}
           bien + ' añadida(s).' + (fallos.length ? '\\nFallaron: ' + fallos.join('; ') : ''),
           fallos.length > 0);
       });
+
+      // ── Administrar usuarios ────────────────────────────────────────────
+      //
+      // Dos vistas en la misma ventana: la lista y la ficha de quien se pulse.
+      // Todo se construye con createElement y textContent en lugar de
+      // innerHTML: los nombres los escribe una persona y acabarían
+      // interpretados como HTML.
+
+      var yoSoy = null;
+
+      /* El tema de esta ventana, y solo de esta. Se guarda en el navegador y no
+         en el servidor porque es una preferencia de quien administra en este
+         rato, no un dato de la cuenta. */
+      var botonTema = $('tema-admin');
+      var hojaAdmin = $('hoja-usuarios');
+      if (botonTema && hojaAdmin) {
+        var guardado = '';
+        try { guardado = localStorage.getItem('portal-tema-admin') || ''; } catch (e) {}
+        /* Oscuro de salida, que es como está el portal; quien prefiera claro lo
+           cambia una vez y se queda. */
+        ponerTema(guardado === 'crystal' ? 'crystal' : 'dark-crystal');
+
+        botonTema.addEventListener('click', function () {
+          ponerTema(hojaAdmin.getAttribute('data-tema') === 'crystal'
+            ? 'dark-crystal' : 'crystal');
+        });
+      }
+
+      function ponerTema(cual) {
+        hojaAdmin.setAttribute('data-tema', cual);
+        /* El botón enseña a dónde vas, no dónde estás: en oscuro, un sol. */
+        botonTema.title = cual === 'crystal' ? 'Pasar a oscuro' : 'Pasar a claro';
+        botonTema.setAttribute('aria-label', botonTema.title);
+        try { localStorage.setItem('portal-tema-admin', cual); } catch (e) {}
+      }
+
+      /* «hace dos horas» dice más que una fecha con hora y minutos cuando lo
+         que se mira es si alguien sigue usando su cuenta. */
+      function cuando(iso) {
+        /* «Nunca ha entrado» seria afirmar algo que no se sabe: esto se
+           empezo a registrar despues de que existieran las cuentas. */
+        if (!iso) return 'sin registrar todavía';
+        var d = new Date(iso);
+        if (isNaN(d)) return 'sin registrar todavía';
+        var minutos = Math.round((Date.now() - d.getTime()) / 60000);
+        if (minutos < 1) return 'ahora mismo';
+        if (minutos < 60) return 'hace ' + minutos + (minutos === 1 ? ' minuto' : ' minutos');
+        var horas = Math.round(minutos / 60);
+        if (horas < 24) return 'hace ' + horas + (horas === 1 ? ' hora' : ' horas');
+        var dias = Math.round(horas / 24);
+        if (dias < 30) return 'hace ' + dias + (dias === 1 ? ' día' : ' días');
+        return 'el ' + d.toLocaleDateString('es-ES',
+          { day: 'numeric', month: 'long', year: 'numeric' });
+      }
+
+      function verLista() {
+        $('admin-lista').hidden = false;
+        $('admin-ficha').hidden = true;
+        $('admin-ficha').textContent = '';
+        pintarUsuarios();
+      }
+
+      function filaUsuario(u) {
+        var fila = document.createElement('button');
+        fila.type = 'button';
+        fila.className = 'fila-usuario';
+
+        var quien = document.createElement('div');
+        quien.className = 'fila-quien';
+
+        var arriba = document.createElement('div');
+        var nombre = document.createElement('b');
+        nombre.textContent = u.usuario;
+        arriba.appendChild(nombre);
+        if (u.rol === 'dueño') {
+          var chapa = document.createElement('span');
+          chapa.className = 'chapa';
+          chapa.textContent = 'dueño';
+          arriba.appendChild(chapa);
+        }
+        if (u.id === yoSoy) {
+          var tu = document.createElement('span');
+          tu.className = 'chapa chapa-tu';
+          tu.textContent = 'eres tú';
+          arriba.appendChild(tu);
+        }
+        quien.appendChild(arriba);
+
+        var abajo = document.createElement('span');
+        abajo.className = 'nota';
+        var completo = ((u.nombre || '') + ' ' + (u.apellidos || '')).trim();
+        abajo.textContent = (completo ? completo + ' · ' : '') + cuando(u.ultimoAcceso);
+        quien.appendChild(abajo);
+
+        fila.appendChild(quien);
+
+        var flecha = document.createElement('span');
+        flecha.className = 'fila-flecha';
+        flecha.setAttribute('aria-hidden', 'true');
+        flecha.textContent = '›';
+        fila.appendChild(flecha);
+
+        fila.onclick = function () { verFicha(u); };
+        return fila;
+      }
+
+      async function pintarUsuarios() {
+        var caja = $('lista-usuarios');
+        if (!caja) return;
+        caja.textContent = 'Cargando…';
+        try {
+          var r = await pedir('/api/usuarios');
+          yoSoy = r.yo;
+          caja.textContent = '';
+          r.usuarios.forEach(function (u) { caja.appendChild(filaUsuario(u)); });
+        } catch (e) {
+          caja.textContent = '';
+          avisar('usuarios', e.message, true);
+        }
+      }
+
+      // ── La ficha ────────────────────────────────────────────────────────
+      function titulo(texto) {
+        var p = document.createElement('p');
+        p.className = 'grupo-titulo';
+        p.textContent = texto;
+        return p;
+      }
+
+      function campo(etiqueta, valor, tipo) {
+        var i = document.createElement('input');
+        i.type = tipo || 'text';
+        i.placeholder = etiqueta;
+        i.value = valor || '';
+        if (tipo === 'password') i.autocomplete = 'new-password';
+        else { i.autocapitalize = 'off'; i.autocorrect = 'off'; i.spellcheck = false; }
+        return i;
+      }
+
+      function boton(texto, clase, alPulsar) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-suave' + (clase ? ' ' + clase : '');
+        b.textContent = texto;
+        b.onclick = alPulsar;
+        return b;
+      }
+
+      function verFicha(u) {
+        var caja = $('admin-ficha');
+        caja.textContent = '';
+        $('admin-lista').hidden = true;
+        caja.hidden = false;
+
+        caja.appendChild(boton('‹ Todos los usuarios', 'btn-volver', verLista));
+
+        var cabeza = document.createElement('div');
+        cabeza.className = 'ficha-cabeza';
+        var nom = document.createElement('b');
+        nom.textContent = u.usuario;
+        cabeza.appendChild(nom);
+        var sub = document.createElement('span');
+        sub.className = 'nota';
+        sub.textContent = 'id ' + u.id + ' · último acceso: ' + cuando(u.ultimoAcceso);
+        cabeza.appendChild(sub);
+        caja.appendChild(cabeza);
+
+        // Nombre y apellidos
+        caja.appendChild(titulo('Nombre y apellidos'));
+        var iNombre = campo('Nombre', u.nombre);
+        var iApellidos = campo('Apellidos', u.apellidos);
+        caja.appendChild(iNombre);
+        caja.appendChild(iApellidos);
+        caja.appendChild(boton('Guardar datos', '', async function () {
+          try {
+            await pedir('/api/usuarios/datos', json({
+              id: u.id, nombre: iNombre.value, apellidos: iApellidos.value,
+            }));
+            u.nombre = iNombre.value.trim();
+            u.apellidos = iApellidos.value.trim();
+            avisar('usuarios', 'Datos guardados.');
+          } catch (e) { avisar('usuarios', e.message, true); }
+        }));
+
+        // Nombre de usuario
+        caja.appendChild(titulo('Nombre de usuario'));
+        var iUsuario = campo('Usuario', u.usuario);
+        caja.appendChild(iUsuario);
+        caja.appendChild(boton('Cambiar usuario', '', async function () {
+          try {
+            var r = await pedir('/api/usuarios/usuario', json({
+              id: u.id, usuario: iUsuario.value.trim(),
+            }));
+            if (r.sinCambios) return avisar('usuarios', 'Es el que ya tenía.');
+            u.usuario = r.usuario;
+            nom.textContent = r.usuario;
+            avisar('usuarios', 'Ahora se llama ' + r.usuario + '.');
+          } catch (e) { avisar('usuarios', e.message, true); }
+        }));
+
+        // Contraseña
+        caja.appendChild(titulo('Contraseña'));
+        var iClave = campo('Nueva contraseña (mínimo 8)', '', 'password');
+        caja.appendChild(iClave);
+        caja.appendChild(boton('Cambiar contraseña', '', async function () {
+          try {
+            await pedir('/api/usuarios/clave', json({ id: u.id, nueva: iClave.value }));
+            iClave.value = '';
+            avisar('usuarios', 'Contraseña cambiada. Tendrá que volver a entrar.');
+          } catch (e) { avisar('usuarios', e.message, true); }
+        }));
+
+        // Rol
+        caja.appendChild(titulo('Rol'));
+        var sel = document.createElement('select');
+        [['user', 'user — solo usar los servicios'],
+         ['dueño', 'dueño — puede administrar usuarios']].forEach(function (par) {
+          var o = document.createElement('option');
+          o.value = par[0];
+          o.textContent = par[1];
+          if (u.rol === par[0]) o.selected = true;
+          sel.appendChild(o);
+        });
+        caja.appendChild(sel);
+
+        /* El rol propio no se toca. Quitarse el mando a uno mismo es la forma
+           más fácil de quedarse fuera de la administración sin querer, y el
+           servidor lo rechaza igualmente: dejar el control activo solo serviría
+           para que el intento acabara en un error. */
+        if (u.id === yoSoy) {
+          sel.disabled = true;
+          var aviso = document.createElement('p');
+          aviso.className = 'nota';
+          aviso.textContent = 'No puedes cambiarte el rol a ti mismo.';
+          caja.appendChild(aviso);
+        } else {
+          caja.appendChild(boton('Cambiar rol', '', async function () {
+            try {
+              await pedir('/api/usuarios/rol', json({ id: u.id, rol: sel.value }));
+              u.rol = sel.value;
+              avisar('usuarios', 'Rol cambiado. Se le ha cerrado la sesión en todas partes.');
+            } catch (e) { avisar('usuarios', e.message, true); }
+          }));
+
+          caja.appendChild(titulo('Borrar la cuenta'));
+          var nota = document.createElement('p');
+          nota.className = 'nota';
+          nota.textContent = 'Sus cosas en los demás servicios no se borran.';
+          caja.appendChild(nota);
+          caja.appendChild(boton('Borrar ' + u.usuario, 'peligro', async function () {
+            if (!confirm('¿Borrar a ' + u.usuario + '?')) return;
+            try {
+              await pedir('/api/usuarios/borrar', json({ id: u.id }));
+              avisar('usuarios', u.usuario + ' borrado.');
+              verLista();
+            } catch (e) { avisar('usuarios', e.message, true); }
+          }));
+        }
+      }
+
+      // ── El alta ─────────────────────────────────────────────────────────
+      function verAlta() {
+        var caja = $('admin-ficha');
+        caja.textContent = '';
+        $('admin-lista').hidden = true;
+        caja.hidden = false;
+
+        caja.appendChild(boton('‹ Todos los usuarios', 'btn-volver', verLista));
+        caja.appendChild(titulo('Datos de la cuenta'));
+
+        var iUsuario = campo('Nombre de usuario', '');
+        var iClave = campo('Contraseña (mínimo 8)', '', 'password');
+        caja.appendChild(iUsuario);
+        caja.appendChild(iClave);
+
+        var linea = document.createElement('label');
+        linea.className = 'linea-check';
+        var check = document.createElement('input');
+        check.type = 'checkbox';
+        linea.appendChild(check);
+        linea.appendChild(document.createTextNode(' Darle también el mando (rol dueño)'));
+        caja.appendChild(linea);
+
+        var parte = document.createElement('div');
+        var crear = boton('Crear usuario', 'bloque', async function () {
+          parte.textContent = '';
+          crear.disabled = true;
+          try {
+            var r = await pedir('/api/usuarios', json({
+              usuario: iUsuario.value.trim(),
+              contrasena: iClave.value,
+              rol: check.checked ? 'dueño' : 'user',
+            }));
+            avisar('usuarios', r.usuario + ' creado (id ' + r.id + ').');
+            iUsuario.value = iClave.value = '';
+            check.checked = false;
+
+            /* El parte por servicio: si Jellyfin falla, la cuenta del portal
+               existe igual y hay que poder verlo, no suponerlo. */
+            Object.keys(r.servicios || {}).forEach(function (nombre) {
+              var d = r.servicios[nombre];
+              var l = document.createElement('p');
+              l.className = 'nota' + (d.ok ? '' : ' mal');
+              l.textContent = (d.ok ? '✓ ' : '✗ ') + nombre + ': ' + d.detalle;
+              parte.appendChild(l);
+            });
+          } catch (e) { avisar('usuarios', e.message, true); }
+          crear.disabled = false;
+        });
+        caja.appendChild(crear);
+        caja.appendChild(parte);
+      }
+
+      var botonNuevo = $('admin-nuevo');
+      if (botonNuevo) botonNuevo.addEventListener('click', verAlta);
+
     })();
 
     // El tiempo se refresca solo: esta pantalla se queda abierta horas en una
@@ -965,121 +1269,8 @@ ${renderPerfil(perfil, ajustes.fotos.segundos)}
         } catch (e) { /* si no hay red, se queda el ultimo dato */ }
       }, 15 * 60 * 1000);
     })();
-      // ── Administrar usuarios ────────────────────────────────────────────
-      //
-      // Se construye con createElement y textContent en lugar de innerHTML: los
-      // nombres los escribe una persona y acabarían interpretados como HTML.
-      function filaUsuario(u, yo) {
-        var fila = document.createElement('div');
-        fila.className = 'fila-usuario';
 
-        var quien = document.createElement('div');
-        var nombre = document.createElement('b');
-        nombre.textContent = u.usuario;
-        quien.appendChild(nombre);
-        var detalle = document.createElement('span');
-        detalle.className = 'nota';
-        detalle.textContent = ' · ' + u.rol + ' · id ' + u.id + (u.id === yo ? ' · eres tú' : '');
-        quien.appendChild(detalle);
-        fila.appendChild(quien);
 
-        var acciones = document.createElement('div');
-        acciones.className = 'fila-acciones';
-
-        /* Sobre uno mismo no se ofrecen: el servidor las rechaza igualmente, y
-           enseñar un botón que siempre falla es mentirle al que lo pulsa. */
-        if (u.id !== yo) {
-          var rol = document.createElement('button');
-          rol.className = 'btn-suave';
-          rol.textContent = u.rol === 'dueño' ? 'Quitar mando' : 'Hacer dueño';
-          rol.onclick = function () { cambiarRol(u.id, u.rol === 'dueño' ? 'user' : 'dueño'); };
-          acciones.appendChild(rol);
-
-          var borrar = document.createElement('button');
-          borrar.className = 'btn-suave peligro';
-          borrar.textContent = 'Borrar';
-          borrar.onclick = function () { borrarUsuario(u.id, u.usuario); };
-          acciones.appendChild(borrar);
-        }
-
-        var clave = document.createElement('button');
-        clave.className = 'btn-suave';
-        clave.textContent = 'Cambiar contraseña';
-        clave.onclick = function () { resetClave(u.id, u.usuario); };
-        acciones.appendChild(clave);
-
-        fila.appendChild(acciones);
-        return fila;
-      }
-
-      async function pintarUsuarios() {
-        var caja = $('lista-usuarios');
-        if (!caja) return;
-        caja.textContent = 'Cargando…';
-        try {
-          var r = await pedir('/api/usuarios');
-          caja.textContent = '';
-          r.usuarios.forEach(function (u) { caja.appendChild(filaUsuario(u, r.yo)); });
-        } catch (e) {
-          caja.textContent = '';
-          avisar('usuarios', e.message, true);
-        }
-      }
-
-      async function cambiarRol(id, rol) {
-        try {
-          await pedir('/api/usuarios/rol', json({ id: id, rol: rol }));
-          avisar('usuarios', 'Rol cambiado. Se le ha cerrado la sesión en todas partes.');
-          pintarUsuarios();
-        } catch (e) { avisar('usuarios', e.message, true); }
-      }
-
-      async function resetClave(id, quien) {
-        var nueva = prompt('Nueva contraseña para ' + quien + ' (mínimo 8):');
-        if (!nueva) return;
-        try {
-          await pedir('/api/usuarios/clave', json({ id: id, nueva: nueva }));
-          avisar('usuarios', 'Contraseña cambiada. Tendrá que volver a entrar.');
-        } catch (e) { avisar('usuarios', e.message, true); }
-      }
-
-      async function borrarUsuario(id, quien) {
-        if (!confirm('¿Borrar a ' + quien + '? Sus cosas en los demás servicios no se borran.')) return;
-        try {
-          await pedir('/api/usuarios/borrar', json({ id: id }));
-          avisar('usuarios', quien + ' borrado.');
-          pintarUsuarios();
-        } catch (e) { avisar('usuarios', e.message, true); }
-      }
-
-      // ── Crear usuario ───────────────────────────────────────────────────
-      var botonCrear = $('crear-usuario');
-      if (botonCrear) botonCrear.addEventListener('click', async function () {
-        var parte = $('parte-alta');
-        parte.textContent = '';
-        botonCrear.disabled = true;
-        try {
-          var r = await pedir('/api/usuarios', json({
-            usuario: $('n-usuario').value.trim(),
-            contrasena: $('n-clave').value,
-            rol: $('n-dueno').checked ? 'dueño' : 'user',
-          }));
-          avisar('crear', r.usuario + ' creado (id ' + r.id + ').');
-          $('n-usuario').value = $('n-clave').value = '';
-          $('n-dueno').checked = false;
-
-          /* El parte por servicio: si Jellyfin falla, la cuenta del portal existe
-             igual y hay que poder verlo, no suponerlo. */
-          Object.keys(r.servicios || {}).forEach(function (nombre) {
-            var d = r.servicios[nombre];
-            var linea = document.createElement('p');
-            linea.className = 'nota' + (d.ok ? '' : ' mal');
-            linea.textContent = (d.ok ? '✓ ' : '✗ ') + nombre + ': ' + d.detalle;
-            parte.appendChild(linea);
-          });
-        } catch (e) { avisar('crear', e.message, true); }
-        botonCrear.disabled = false;
-      });
 
   </script>
 </body>
@@ -1199,6 +1390,9 @@ app.post('/login', (req, res) => {
   }
 
   intentos.delete(ip);
+  /* Queda anotado antes de firmar nada: si algo fallara despues, lo que se
+     quiere saber es que llego a entrar. */
+  auth.anotarAcceso(quien.id, true);
   const { token, duracion } = auth.crearSesion(quien, !!confiar);
   res.cookie(auth.COOKIE, token, auth.opcionesCookie(duracion));
   /* Si venía de otro servicio, allí vuelve. Si no, a la pantalla de inicio con
@@ -1254,7 +1448,11 @@ app.use((req, res, next) => {
        Sin esto req.usuario era siempre undefined y soloDueno respondia 403
        a todo el mundo, incluido el dueño: las fotos del widget no se podian
        ni subir ni borrar. */
-    req.usuario = auth.perfilDe(idDeSesion(req));
+    const quien = idDeSesion(req);
+    req.usuario = auth.perfilDe(quien);
+    /* Que se le ha visto. La propia funcion se encarga de no escribir mas de
+       una vez cada diez minutos. */
+    auth.anotarAcceso(quien);
     return next();
   }
   if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'sin sesión' });
@@ -1272,6 +1470,7 @@ app.get('/api/usuarios', soloDueno, (req, res) => {
     apellidos: u.apellidos || '',
     rol: u.rol || 'user',
     creado: u.creado || '',
+    ultimoAcceso: u.ultimoAcceso || '',
     foto: u.foto || null,
   }));
   res.set('Cache-Control', 'no-store');
@@ -1323,6 +1522,34 @@ app.post('/api/usuarios/clave', soloDueno, (req, res) => {
     return res.status(404).json({ error: 'No existe ese usuario.' });
   }
   res.json({ ok: true });
+});
+
+/* Nombre y apellidos de otro. Son etiquetas: no tocan la sesion de nadie ni
+   se propagan a ningun sitio. */
+app.post('/api/usuarios/datos', soloDueno, (req, res) => {
+  const { id, nombre, apellidos } = req.body || {};
+  const bien = auth.actualizarPerfil(String(id), {
+    nombre: String(nombre || '').trim().slice(0, 40),
+    apellidos: String(apellidos || '').trim().slice(0, 60),
+  });
+  if (!bien) return res.status(404).json({ error: 'No existe ese usuario.' });
+  res.json({ ok: true, perfil: auth.perfilDe(String(id)) });
+});
+
+/* El nombre de usuario de otro. Como en el cambio de uno mismo, aqui ya no se
+   propaga nada: desde que todo identifica por ID, el nombre es una etiqueta de
+   este fichero y nadie mas lo usa para encontrar sus cosas. Su sesion sigue
+   valiendo; el nombre que viaje en su token quedara anticuado hasta que
+   vuelva a entrar, y los servicios ya cuentan con eso. */
+app.post('/api/usuarios/usuario', soloDueno, (req, res) => {
+  const { id, usuario } = req.body || {};
+  const nuevo = nombreSeguro(usuario);
+  if (!/^[a-zA-Z0-9._-]{3,24}$/.test(nuevo)) {
+    return res.status(400).json({ error: 'Entre 3 y 24 caracteres: letras, numeros, punto, guion o guion bajo.' });
+  }
+  const r = auth.renombrarUsuario(String(id), nuevo);
+  if (!r.ok) return res.status(409).json({ error: r.error });
+  res.json({ ok: true, usuario: nuevo, sinCambios: !!r.sinCambios });
 });
 
 app.post('/api/usuarios/borrar', soloDueno, (req, res) => {

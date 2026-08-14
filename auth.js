@@ -342,6 +342,39 @@ function cambiarContrasena(id, contrasena) {
 }
 
 /*
+ * Cuando se ve a alguien, se anota.
+ *
+ * Es lo que distingue una cuenta viva de una que lleva meses parada, y sin
+ * guardarlo no hay forma de saberlo: las sesiones son tokens firmados y no
+ * dejan rastro en ningun sitio.
+ *
+ * No vale con anotarlo al entrar por el formulario: las sesiones duran hasta
+ * treinta dias, asi que quien ya estuviera dentro no volveria a pasar por ahi
+ * en un mes y saldria como que no ha entrado nunca. Se anota tambien con la
+ * sesion ya abierta, pero como mucho una vez cada diez minutos: este fichero
+ * se reescribe entero en cada escritura y no compensa hacerlo en cada
+ * peticion por un dato que se mira de tarde en tarde.
+ *
+ * Solo la ultima vez, no un historial: para lo que sirve —ver de un vistazo
+ * quien no aparece— basta, y un historial aqui dentro crece sin freno.
+ */
+const CADA_CUANTO_ANOTO = 10 * 60 * 1000;
+
+function anotarAcceso(id, siempre) {
+  const usuarios = leerUsuarios();
+  const u = usuarios[id];
+  if (!u) return false;
+
+  const anterior = Date.parse(u.ultimoAcceso || '') || 0;
+  if (!siempre && Date.now() - anterior < CADA_CUANTO_ANOTO) return false;
+
+  u.ultimoAcceso = new Date().toISOString();
+  guardarUsuarios(usuarios);
+  return true;
+}
+
+
+/*
  * Comprueba nombre y contraseña, y devuelve la identidad: el ID por delante,
  * que es lo que va a viajar en la sesión.
  *
@@ -472,7 +505,7 @@ publicarEpocas();
 
 module.exports = {
   COOKIE, DIAS_CONFIADO, HORAS_NORMAL,
-  crearUsuario, cambiarContrasena, leerUsuarios, autenticar, comprobarClaveDe,
+  crearUsuario, anotarAcceso, cambiarContrasena, leerUsuarios, autenticar, comprobarClaveDe,
   idPorNombre, siguienteId,
   actualizarPerfil, perfilDe, renombrarUsuario,
   crearSesion, verificar, sesionDe, opcionesCookie,

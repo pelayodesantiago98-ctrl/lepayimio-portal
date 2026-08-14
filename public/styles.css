@@ -1379,3 +1379,195 @@ body.con-agua.con-fondo::before { background-image: var(--velo); }
 .btn-suave.peligro { color: #ff9a9a; }
 .linea-check { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; }
 .nota.mal { color: #ff9a9a; }
+
+/* ── La ventana de administrar usuarios ──────────────────────────────────
+ *
+ * Siempre lleva tema, claro u oscuro, y se cambia con el botón de la barra.
+ * Los tonos son los mismos Crystal y Dark Crystal que en l-notes, l-gym y
+ * l-tcg: si un tema se llama igual en dos sitios tiene que verse igual, o deja
+ * de ser un tema y pasa a ser dos decoraciones parecidas.
+ *
+ * Van sobre la ventana y no sobre :root porque solo la visten a ella. Y lo que
+ * cambia respecto a aquellos servicios: allí el fondo de la página lleva
+ * degradados que se transparentan bajo las superficies, y aquí debajo hay una
+ * ventana pequeña sobre un velo borroso, así que las líneas de separación
+ * tienen que verse contra el propio fondo de la ventana.
+ */
+
+/* El oscuro es el de salida: es como está el portal. */
+.hoja-admin {
+  --adm-fondo: rgba(19, 26, 36, 0.96);       /* gris azulado, no negro: el azul es lo que lo emparenta */
+  --adm-tinta: #dbe6f4;
+  --adm-tinta-2: rgba(219, 230, 244, 0.68);
+  --adm-linea: rgba(255, 255, 255, 0.14);    /* el canto del cristal recogiendo luz */
+  --adm-borde: rgba(255, 255, 255, 0.16);
+  --adm-campo: rgba(255, 255, 255, 0.06);
+  --adm-superficie: rgba(255, 255, 255, 0.1);
+  --adm-encima: rgba(255, 255, 255, 0.16);
+  --adm-acento: #4da3ff;                     /* más luminoso: sobre oscuro el azul profundo deja de leerse como pulsable */
+  --adm-bien: #5fd39a;
+  --adm-peligro: #ff6b60;
+  color-scheme: dark;
+}
+
+.hoja-admin[data-tema="crystal"] {
+  --adm-fondo: rgba(233, 241, 252, 0.97);
+  --adm-tinta: #33465e;                      /* gris azulado, no negro: sobre claro el negro puro resulta duro */
+  --adm-tinta-2: rgba(51, 70, 94, 0.7);
+  --adm-linea: rgba(51, 70, 94, 0.14);
+  --adm-borde: rgba(255, 255, 255, 0.9);
+  --adm-campo: rgba(255, 255, 255, 0.75);
+  --adm-superficie: rgba(255, 255, 255, 0.72);
+  --adm-encima: rgba(51, 70, 94, 0.08);
+  --adm-acento: #0060df;                     /* más profundo: aquí va sobre azul claro */
+  --adm-bien: #0f7a4f;                       /* el verde del tema oscuro desaparecería aquí */
+  --adm-peligro: #d92c20;
+  color-scheme: light;
+}
+
+.hoja-admin {
+  background: var(--adm-fondo);
+  border-color: var(--adm-borde);
+  color: var(--adm-tinta);
+}
+.hoja-admin .hoja-barra { border-bottom-color: var(--adm-linea); }
+.hoja-admin .nota,
+.hoja-admin .grupo-titulo { color: var(--adm-tinta-2); }
+.hoja-admin .nota.mal { color: var(--adm-peligro); }
+.hoja-admin .cerrar { color: var(--adm-acento); }
+
+/* ── El botón de claro y oscuro ───────────────────────────────────────── */
+
+.barra-admin { display: flex; align-items: center; gap: 0.55rem; }
+
+.btn-tema {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--adm-linea);
+  background: var(--adm-superficie);
+  color: var(--adm-tinta);
+  cursor: pointer;
+}
+.btn-tema:hover { background: var(--adm-encima); }
+.btn-tema svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+
+/* Enseña a dónde vas, no dónde estás: en oscuro, un sol. */
+.hoja-admin .icono-luna { display: none; }
+.hoja-admin[data-tema="crystal"] .icono-sol { display: none; }
+.hoja-admin[data-tema="crystal"] .icono-luna { display: block; }
+
+/* ── Campos ───────────────────────────────────────────────────────────────
+   Los campos del portal solo tienen estilo dentro de .grupo y del formulario
+   de entrada; los de aquí salían con el aspecto que les pone el navegador. */
+
+.hoja-admin input[type="text"],
+.hoja-admin input[type="password"],
+.hoja-admin select {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--adm-linea);
+  background: var(--adm-campo);
+  color: var(--adm-tinta);
+  font: inherit;
+  /* 16px justos: por debajo, iOS hace zoom al enfocar el campo. */
+  font-size: 1rem;
+}
+.hoja-admin input::placeholder { color: var(--adm-tinta-2); }
+.hoja-admin input:focus,
+.hoja-admin select:focus {
+  outline: none;
+  border-color: var(--adm-acento);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-acento) 22%, transparent);
+}
+.hoja-admin select { cursor: pointer; }
+.hoja-admin select:disabled { opacity: 0.55; cursor: not-allowed; }
+.hoja-admin .linea-check { accent-color: var(--adm-acento); }
+
+/* ── Botones ─────────────────────────────────────────────────────────── */
+
+.hoja-admin .btn-suave {
+  background: var(--adm-superficie);
+  border: 1px solid var(--adm-linea);
+  color: var(--adm-tinta);
+}
+.hoja-admin .btn-suave:hover { background: var(--adm-encima); }
+.hoja-admin .btn-suave.peligro { color: var(--adm-peligro); }
+.hoja-admin .btn-suave.peligro:hover {
+  background: color-mix(in srgb, var(--adm-peligro) 14%, transparent);
+}
+.hoja-admin .btn-volver {
+  margin: 0 0 0.2rem;
+  padding-left: 0;
+  padding-right: 0.6rem;
+  background: none;
+  border: 0;
+  color: var(--adm-acento);
+}
+.hoja-admin .btn-volver:hover { background: none; text-decoration: underline; }
+
+.hoja-admin .aviso.bien {
+  background: color-mix(in srgb, var(--adm-bien) 20%, transparent);
+  color: var(--adm-tinta);
+}
+.hoja-admin .aviso.mal {
+  background: color-mix(in srgb, var(--adm-peligro) 20%, transparent);
+  color: var(--adm-tinta);
+}
+
+/* ── La lista ─────────────────────────────────────────────────────────────
+   Cada cuenta es una ficha que se pulsa entera. Antes eran filas con tres
+   botones apretados al lado del nombre; con la ficha dentro, aquí solo hace
+   falta saber quién es y si sigue usando la cuenta. */
+
+.hoja-admin .fila-usuario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.7rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--adm-linea);
+  border-radius: 0.6rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hoja-admin .fila-usuario:hover,
+.hoja-admin .fila-usuario:focus-visible { background: var(--adm-encima); }
+.hoja-admin .fila-usuario:last-child { border-bottom: 0; }
+
+.fila-quien { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.fila-quien > div { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.fila-quien .nota { margin: 0; }
+.fila-flecha { flex: none; opacity: 0.45; font-size: 1.2rem; }
+
+.chapa {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--adm-encima);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.chapa-tu { background: var(--adm-acento); color: #fff; }
+
+.ficha-cabeza {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.9rem 0 0.2rem;
+}
+.ficha-cabeza b { font-size: 1.05rem; }
+.ficha-cabeza .nota { margin: 0; }
