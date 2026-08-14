@@ -14,6 +14,7 @@ const path = require('path');
 
 const { tiempo } = require('./clima');
 const auth = require('./auth');
+const propagar = require('./propagar');
 
 const app = express();
 
@@ -395,7 +396,7 @@ function renderApp(entry, indice) {
   /* --i es el turno de cada app al aparecer: el CSS lo multiplica por unos
      milisegundos y de ahí sale el escalonado de la animación de entrada. */
   return `      <a class="app" style="--i:${indice}" href="${esc(entry.url)}" title="${desc}" aria-label="${esc(entry.title)}: ${desc}">
-        <span class="icono${entry.imagen ? ' icono-imagen' : ''}" style="--c1:${c1};--c2:${c2}">
+        <span class="icono${entry.imagen ? ' icono-imagen' : ''}${entry.llena ? ' icono-lleno' : ''}" style="--c1:${c1};--c2:${c2}">
           ${dentro}
         </span>
         <span class="nombre">${esc(entry.etiqueta || entry.title)}</span>
@@ -473,6 +474,15 @@ function renderPerfil(p, segundos) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.6a4.3 4.3 0 110-8.6 4.3 4.3 0 010 8.6zm0 1.9c4 0 7.3 2.1 7.3 4.6v1.4H4.7v-1.4c0-2.5 3.3-4.6 7.3-4.6z"/></svg>
           Gestión de usuario
         </button>
+${p.rol === 'dueño' ? `        <hr>
+        <button type="button" role="menuitem" data-abre="usuarios">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a3 3 0 100-6 3 3 0 000 6zm-8 0a3 3 0 100-6 3 3 0 000 6zm0 2c-2.7 0-6 1.3-6 4v2h12v-2c0-2.7-3.3-4-6-4zm8 0c-.6 0-1.3.1-2 .2 1.2.9 2 2.1 2 3.8v2h6v-2c0-2.7-3.3-4-6-4z"/></svg>
+          Administrar usuarios
+        </button>
+        <button type="button" role="menuitem" data-abre="crear">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12.6a4.3 4.3 0 110-8.6 4.3 4.3 0 010 8.6zm0 1.9c3 0 5.6 1.2 6.7 2.9H3.3c1.1-1.7 3.7-2.9 6.7-2.9zM18 8h2v3h3v2h-3v3h-2v-3h-3v-2h3V8z"/></svg>
+          Crear usuario
+        </button>` : ''}
         <hr>
         <form method="post" action="/salir">
           <button type="submit" role="menuitem" class="menu-salir">
@@ -554,6 +564,44 @@ function renderPerfil(p, segundos) {
             <input type="file" id="subir-widget" accept="image/*" multiple hidden>
           </label>
           <div class="rejilla-fotos" id="rejilla-fotos"></div>
+        </div>
+      </div>
+
+      <!-- ── Administrar usuarios (solo dueño) ───────────────────────── -->
+      <div class="hoja" id="hoja-usuarios" role="dialog" aria-modal="true" aria-labelledby="t-usuarios" hidden>
+        <div class="hoja-barra">
+          <b id="t-usuarios">Administrar usuarios</b>
+          <button type="button" class="cerrar" data-cierra>Hecho</button>
+        </div>
+        <div class="hoja-cuerpo">
+          <div class="aviso" id="aviso-usuarios" hidden></div>
+          <p class="nota">El rol de <b>dueño</b> puede administrar usuarios; el de
+             <b>user</b>, solo usar los servicios. Cambiar el rol o la contraseña de
+             alguien le cierra la sesión en todas partes.</p>
+          <div id="lista-usuarios"></div>
+        </div>
+      </div>
+
+      <!-- ── Crear usuario (solo dueño) ──────────────────────────────── -->
+      <div class="hoja" id="hoja-crear" role="dialog" aria-modal="true" aria-labelledby="t-crear" hidden>
+        <div class="hoja-barra">
+          <b id="t-crear">Crear usuario</b>
+          <button type="button" class="cerrar" data-cierra>Hecho</button>
+        </div>
+        <div class="hoja-cuerpo">
+          <div class="aviso" id="aviso-crear" hidden></div>
+          <p class="grupo-titulo">Datos de la cuenta</p>
+          <input type="text" id="n-usuario" placeholder="Nombre de usuario"
+                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <input type="password" id="n-clave" placeholder="Contraseña (mínimo 8)" autocomplete="new-password">
+          <label class="linea-check">
+            <input type="checkbox" id="n-dueno"> Darle también el mando (rol dueño)
+          </label>
+          <p class="nota">Se crea también su cuenta de <b>Jellyfin</b> con esa misma
+             contraseña. En l-games, l-tcg y l-notes la ficha se crea sola la primera
+             vez que entre.</p>
+          <button type="button" class="btn-suave bloque" id="crear-usuario">Crear usuario</button>
+          <div id="parte-alta"></div>
         </div>
       </div>
     </div>`;
@@ -728,14 +776,20 @@ ${renderPerfil(perfil, ajustes.fotos.segundos)}
       function abrirHoja(cual) {
         abrirMenu(false);
         velo.hidden = false;
-        $('hoja-cuenta').hidden = cual !== 'cuenta';
-        $('hoja-imagenes').hidden = cual !== 'imagenes';
+        /* Por clase y no con la lista escrita a mano: cada hoja nueva que se
+           añadiera y se olvidara de apuntar aquí quedaba invisible sin dar
+           ningún error, que es de los fallos más tontos de encontrar. */
+        var hojas = document.querySelectorAll('.hoja');
+        for (var i = 0; i < hojas.length; i++) {
+          hojas[i].hidden = hojas[i].id !== 'hoja-' + cual;
+        }
         if (cual === 'imagenes') pintarFotos();
+        if (cual === 'usuarios') pintarUsuarios();
       }
       function cerrarHojas() {
         velo.hidden = true;
-        $('hoja-cuenta').hidden = true;
-        $('hoja-imagenes').hidden = true;
+        var todas = document.querySelectorAll('.hoja');
+        for (var i = 0; i < todas.length; i++) todas[i].hidden = true;
       }
 
       menu.addEventListener('click', function (e) {
@@ -911,6 +965,122 @@ ${renderPerfil(perfil, ajustes.fotos.segundos)}
         } catch (e) { /* si no hay red, se queda el ultimo dato */ }
       }, 15 * 60 * 1000);
     })();
+      // ── Administrar usuarios ────────────────────────────────────────────
+      //
+      // Se construye con createElement y textContent en lugar de innerHTML: los
+      // nombres los escribe una persona y acabarían interpretados como HTML.
+      function filaUsuario(u, yo) {
+        var fila = document.createElement('div');
+        fila.className = 'fila-usuario';
+
+        var quien = document.createElement('div');
+        var nombre = document.createElement('b');
+        nombre.textContent = u.usuario;
+        quien.appendChild(nombre);
+        var detalle = document.createElement('span');
+        detalle.className = 'nota';
+        detalle.textContent = ' · ' + u.rol + ' · id ' + u.id + (u.id === yo ? ' · eres tú' : '');
+        quien.appendChild(detalle);
+        fila.appendChild(quien);
+
+        var acciones = document.createElement('div');
+        acciones.className = 'fila-acciones';
+
+        /* Sobre uno mismo no se ofrecen: el servidor las rechaza igualmente, y
+           enseñar un botón que siempre falla es mentirle al que lo pulsa. */
+        if (u.id !== yo) {
+          var rol = document.createElement('button');
+          rol.className = 'btn-suave';
+          rol.textContent = u.rol === 'dueño' ? 'Quitar mando' : 'Hacer dueño';
+          rol.onclick = function () { cambiarRol(u.id, u.rol === 'dueño' ? 'user' : 'dueño'); };
+          acciones.appendChild(rol);
+
+          var borrar = document.createElement('button');
+          borrar.className = 'btn-suave peligro';
+          borrar.textContent = 'Borrar';
+          borrar.onclick = function () { borrarUsuario(u.id, u.usuario); };
+          acciones.appendChild(borrar);
+        }
+
+        var clave = document.createElement('button');
+        clave.className = 'btn-suave';
+        clave.textContent = 'Cambiar contraseña';
+        clave.onclick = function () { resetClave(u.id, u.usuario); };
+        acciones.appendChild(clave);
+
+        fila.appendChild(acciones);
+        return fila;
+      }
+
+      async function pintarUsuarios() {
+        var caja = $('lista-usuarios');
+        if (!caja) return;
+        caja.textContent = 'Cargando…';
+        try {
+          var r = await pedir('/api/usuarios');
+          caja.textContent = '';
+          r.usuarios.forEach(function (u) { caja.appendChild(filaUsuario(u, r.yo)); });
+        } catch (e) {
+          caja.textContent = '';
+          avisar('usuarios', e.message, true);
+        }
+      }
+
+      async function cambiarRol(id, rol) {
+        try {
+          await pedir('/api/usuarios/rol', json({ id: id, rol: rol }));
+          avisar('usuarios', 'Rol cambiado. Se le ha cerrado la sesión en todas partes.');
+          pintarUsuarios();
+        } catch (e) { avisar('usuarios', e.message, true); }
+      }
+
+      async function resetClave(id, quien) {
+        var nueva = prompt('Nueva contraseña para ' + quien + ' (mínimo 8):');
+        if (!nueva) return;
+        try {
+          await pedir('/api/usuarios/clave', json({ id: id, nueva: nueva }));
+          avisar('usuarios', 'Contraseña cambiada. Tendrá que volver a entrar.');
+        } catch (e) { avisar('usuarios', e.message, true); }
+      }
+
+      async function borrarUsuario(id, quien) {
+        if (!confirm('¿Borrar a ' + quien + '? Sus cosas en los demás servicios no se borran.')) return;
+        try {
+          await pedir('/api/usuarios/borrar', json({ id: id }));
+          avisar('usuarios', quien + ' borrado.');
+          pintarUsuarios();
+        } catch (e) { avisar('usuarios', e.message, true); }
+      }
+
+      // ── Crear usuario ───────────────────────────────────────────────────
+      var botonCrear = $('crear-usuario');
+      if (botonCrear) botonCrear.addEventListener('click', async function () {
+        var parte = $('parte-alta');
+        parte.textContent = '';
+        botonCrear.disabled = true;
+        try {
+          var r = await pedir('/api/usuarios', json({
+            usuario: $('n-usuario').value.trim(),
+            contrasena: $('n-clave').value,
+            rol: $('n-dueno').checked ? 'dueño' : 'user',
+          }));
+          avisar('crear', r.usuario + ' creado (id ' + r.id + ').');
+          $('n-usuario').value = $('n-clave').value = '';
+          $('n-dueno').checked = false;
+
+          /* El parte por servicio: si Jellyfin falla, la cuenta del portal existe
+             igual y hay que poder verlo, no suponerlo. */
+          Object.keys(r.servicios || {}).forEach(function (nombre) {
+            var d = r.servicios[nombre];
+            var linea = document.createElement('p');
+            linea.className = 'nota' + (d.ok ? '' : ' mal');
+            linea.textContent = (d.ok ? '✓ ' : '✗ ') + nombre + ': ' + d.detalle;
+            parte.appendChild(linea);
+          });
+        } catch (e) { avisar('crear', e.message, true); }
+        botonCrear.disabled = false;
+      });
+
   </script>
 </body>
 </html>
@@ -993,6 +1163,15 @@ function anotarIntento(ip) {
   const e = intentos.get(ip) || { veces: 0, primero: Date.now() };
   e.veces += 1;
   intentos.set(ip, e);
+
+  /* Barrido de lo caducado. Sin esto una entrada solo se borra cuando vuelve
+     ESA misma IP, asi que un barrido distribuido -- muchas IPs una sola vez
+     cada una -- dejaba el mapa creciendo para siempre. Va aqui porque es el
+     unico sitio donde puede crecer, y con pocas entradas no cuesta nada. */
+  const ahora = Date.now();
+  for (const [clave, dato] of intentos) {
+    if (ahora - dato.primero > VENTANA_INTENTOS) intentos.delete(clave);
+  }
 }
 
 app.post('/login', (req, res) => {
@@ -1028,6 +1207,33 @@ app.post('/login', (req, res) => {
   res.redirect(volver || '/?entrando=1');
 });
 
+/*
+ * Cerrar la sesión en TODOS los dispositivos.
+ *
+ * Se pide la contraseña por lo mismo que en el cambio de clave: quien se
+ * siente delante de una pantalla desbloqueada no debe poder echar al dueño
+ * de sus propios sitios.
+ *
+ * Después se reemite la cookie de AQUÍ, o cerrarías también la sesión desde
+ * la que estás pidiendo cerrarlas.
+ */
+app.post('/api/perfil/cerrar-sesiones', (req, res) => {
+  const quien = idDeSesion(req);
+  if (!quien) return res.status(401).json({ error: 'No reconozco tu sesión.' });
+
+  const { actual } = req.body || {};
+  if (!auth.comprobarClaveDe(quien, String(actual || ''))) {
+    return res.status(401).json({ error: 'La contraseña no es correcta.' });
+  }
+
+  if (!auth.cerrarSesiones(quien)) return res.status(404).json({ error: 'No encuentro tu cuenta.' });
+
+  const p = auth.perfilDe(quien);
+  const { token, duracion } = auth.crearSesion({ id: quien, nombre: p.usuario, rol: p.rol }, true);
+  res.cookie(auth.COOKIE, token, auth.opcionesCookie(duracion));
+  res.json({ ok: true });
+});
+
 app.post('/salir', (req, res) => {
   res.clearCookie(auth.COOKIE, auth.opcionesCookie(0));
   res.redirect('/login');
@@ -1039,9 +1245,94 @@ app.post('/salir', (req, res) => {
  * no son ningún secreto.
  */
 app.use((req, res, next) => {
-  if (auth.sesionDe(req)) return next();
+  if (auth.sesionDe(req)) {
+    /* Quien pregunta, resuelto CONTRA EL FICHERO y no contra el token.
+       El rol del token es una foto del momento en que se hizo login y puede
+       tener treinta dias: si a alguien se le quita el rol de dueño, su
+       sesion abierta seguiria diciendo que lo es. El fichero manda.
+
+       Sin esto req.usuario era siempre undefined y soloDueno respondia 403
+       a todo el mundo, incluido el dueño: las fotos del widget no se podian
+       ni subir ni borrar. */
+    req.usuario = auth.perfilDe(idDeSesion(req));
+    return next();
+  }
   if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'sin sesión' });
   res.redirect('/login');
+});
+
+// ── Administración de usuarios (solo el dueño) ──────────────────────────────
+
+/* La lista NUNCA incluye el hash: esto acaba en el navegador. */
+app.get('/api/usuarios', soloDueno, (req, res) => {
+  const lista = Object.entries(auth.leerUsuarios()).map(([id, u]) => ({
+    id,
+    usuario: u.usuario || id,
+    nombre: u.nombre || '',
+    apellidos: u.apellidos || '',
+    rol: u.rol || 'user',
+    creado: u.creado || '',
+    foto: u.foto || null,
+  }));
+  res.set('Cache-Control', 'no-store');
+  res.json({ usuarios: lista, yo: idDeSesion(req) });
+});
+
+app.post('/api/usuarios', soloDueno, async (req, res) => {
+  const { usuario, contrasena, rol } = req.body || {};
+  const nombre = String(usuario || '').trim();
+
+  if (nombre.length < 3) return res.status(400).json({ error: 'El nombre necesita al menos 3 caracteres.' });
+  if (String(contrasena || '').length < 8) {
+    return res.status(400).json({ error: 'La contraseña necesita al menos 8 caracteres.' });
+  }
+  const papel = rol === 'dueño' ? 'dueño' : 'user';
+
+  const r = auth.crearUsuario(nombre, String(contrasena), papel);
+  if (!r.ok) return res.status(409).json(r);
+
+  /* El alta en los demás servicios NO puede tumbar la creación: la cuenta del
+     portal ya existe y es la que manda. Se devuelve el parte de cada uno para
+     que quien lo haya creado vea qué quedó hecho y qué no. */
+  const servicios = await propagar.crearEnTodos(nombre, String(contrasena));
+
+  res.json({ ok: true, id: r.id, usuario: nombre, rol: papel, servicios });
+});
+
+app.post('/api/usuarios/rol', soloDueno, (req, res) => {
+  const { id, rol } = req.body || {};
+  /* Quitarse el mando a uno mismo es la forma más fácil de quedarse fuera de
+     la administración sin querer. */
+  if (String(id) === String(idDeSesion(req))) {
+    return res.status(400).json({ error: 'No puedes cambiarte el rol a ti mismo.' });
+  }
+  const r = auth.cambiarRol(String(id), String(rol));
+  if (!r.ok) return res.status(400).json(r);
+  res.json({ ok: true });
+});
+
+/* Restablecer la contraseña de otro. Sube la época, así que además lo echa de
+   todas sus sesiones abiertas: si estás reseteando una contraseña, lo normal
+   es que quieras justo eso. */
+app.post('/api/usuarios/clave', soloDueno, (req, res) => {
+  const { id, nueva } = req.body || {};
+  if (String(nueva || '').length < 8) {
+    return res.status(400).json({ error: 'La contraseña necesita al menos 8 caracteres.' });
+  }
+  if (!auth.cambiarContrasena(String(id), String(nueva))) {
+    return res.status(404).json({ error: 'No existe ese usuario.' });
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/usuarios/borrar', soloDueno, (req, res) => {
+  const { id } = req.body || {};
+  if (String(id) === String(idDeSesion(req))) {
+    return res.status(400).json({ error: 'No puedes borrarte a ti mismo.' });
+  }
+  const r = auth.borrarUsuario(String(id));
+  if (!r.ok) return res.status(400).json(r);
+  res.json({ ok: true });
 });
 
 app.get('/', async (req, res) => {
@@ -1247,12 +1538,24 @@ app.delete('/api/perfil/foto', (req, res) => {
 
 // ── Imágenes del widget ──────────────────────────────────────────────────────
 
+/*
+ * El pase de fotos de la pantalla de inicio lo ve todo el mundo, así que solo
+ * lo cambia quien manda. El resto de la API de perfil no lleva guardia a
+ * propósito: ahí cada uno toca lo suyo y nada más.
+ */
+function soloDueno(req, res, next) {
+  if (!req.usuario || req.usuario.rol !== 'dueño') {
+    return res.status(403).json({ error: 'Solo el dueño del portal puede cambiar esto.' });
+  }
+  next();
+}
+
 app.get('/api/widget/fotos', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ fotos: listarFotos() });
 });
 
-app.put('/api/widget/foto', (req, res) => {
+app.put('/api/widget/foto', soloDueno, (req, res) => {
   const nombre = nombreSeguro((req.query || {}).nombre) || String(Date.now());
   const base = nombre.replace(/\.[^.]+$/, '').slice(0, 48) || String(Date.now());
   recibirImagen(req, res,
@@ -1268,7 +1571,7 @@ app.put('/api/widget/foto', (req, res) => {
     (fichero) => res.json({ ok: true, fichero, fotos: listarFotos() }));
 });
 
-app.delete('/api/widget/foto/:nombre', (req, res) => {
+app.delete('/api/widget/foto/:nombre', soloDueno, (req, res) => {
   const n = nombreSeguro(req.params.nombre);
   if (!n) return res.status(400).json({ error: 'Nombre no válido.' });
   try {

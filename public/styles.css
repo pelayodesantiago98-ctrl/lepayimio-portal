@@ -1318,3 +1318,64 @@ body.con-agua.con-fondo::before { background-image: var(--velo); }
 @media (prefers-reduced-motion: reduce) {
   #kirbo { display: none; }
 }
+
+/*
+ * Un icono que llena el cuadro entero.
+ *
+ * Los demás son un dibujo recortado al ras con aire alrededor, y el degradado
+ * de la app asomando por detrás. Cuando lo que hay es una foto eso no vale: la
+ * foto quiere ocupar el botón entero y recortarse al squircle, que es como se
+ * lee una miniatura. El reflejo de arriba se queda, que también le sienta bien
+ * a una foto.
+ */
+.icono-lleno { --escala-imagen: 100%; }
+
+.icono-lleno img {
+  object-fit: cover;
+
+  /*
+   * Se redondea la imagen ADEMÁS de recortarla el contenedor.
+   *
+   * El `overflow: hidden` de .icono-imagen debería bastar, y en Chrome basta.
+   * En Safari deja de recortar en cuanto el hijo lleva un `filter` —y este lo
+   * lleva, ver abajo—, así que las esquinas volvían a salir vivas justo en el
+   * navegador donde más se usa esto, que es el móvil.
+   *
+   * `inherit` y no un valor propio: así sigue al --radio-icono del botón y no
+   * hay dos números que mantener a la vez.
+   */
+  border-radius: inherit;
+
+  /*
+   * Sin drop-shadow y con menos fuerza.
+   *
+   * La sombra de arriba dibuja la silueta del recorte, que es lo que quieren
+   * los otros siete iconos. Aquí no hay silueta: la imagen llena el botón, así
+   * que solo ensuciaba el canto con una línea oscura. El relieve ya lo pone el
+   * box-shadow del propio botón.
+   *
+   * Y bajada de contraste y saturación: al lado de siete dibujos planos y de
+   * un tono, una captura a pleno color se adelantaba a todos y rompía la
+   * rejilla. Con esto se lee como uno más en lugar de como una pegatina.
+   */
+  filter: contrast(0.88) saturate(0.9) brightness(1.03);
+}
+
+/* ── Administración de usuarios ──────────────────────────────────────────
+   Filas de la hoja de administrar: quién a la izquierda y sus acciones a la
+   derecha, que se caen debajo en pantallas estrechas. */
+.fila-usuario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .7rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+.fila-usuario:last-child { border-bottom: 0; }
+.fila-acciones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.fila-acciones .btn-suave { padding: .35rem .7rem; font-size: .85rem; }
+.btn-suave.peligro { color: #ff9a9a; }
+.linea-check { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; }
+.nota.mal { color: #ff9a9a; }

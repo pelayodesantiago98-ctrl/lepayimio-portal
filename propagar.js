@@ -21,6 +21,9 @@ const BD_TCG = '/var/www/l-tcg/data/l-tcg.sqlite3';
 const SQLITE_TCG = '/var/www/l-tcg/node_modules/better-sqlite3';
 const NOTES_PY = '/var/www/l-notes/venv/bin/python';
 
+const JELLYFIN = 'http://127.0.0.1:8096';
+const CLAVE_JELLYFIN = '/etc/lepayimio/jellyfin.key';
+
 // ── L-games: fichero de usuarios y carpeta de partidas ──────────────────────
 function enGames(viejo, nuevo) {
   let users;
@@ -124,6 +127,60 @@ print('HECHO', u.pk)
   }
 }
 
+// ── Jellyfin: alta de la cuenta ─────────────────────────────────────────────
+
+/*
+ * Jellyfin es el único que NO entra por el SSO: tiene su propio login, así que
+ * su cuenta hay que crearla de verdad y con contraseña propia.
+ *
+ * Se le pone la misma que se acaba de elegir en el portal, que es lo menos
+ * sorprendente. Ojo: son dos contraseñas distintas a partir de ese momento --
+ * cambiar la del portal no cambia la de Jellyfin.
+ */
+async function enJellyfin(nombre, contrasena) {
+  let clave;
+  try {
+    clave = fs.readFileSync(CLAVE_JELLYFIN, 'utf8').trim();
+  } catch (e) {
+    return { ok: false, detalle: 'no puedo leer la clave de API: ' + e.message };
+  }
+
+  try {
+    const r = await fetch(JELLYFIN + '/Users/New', {
+      method: 'POST',
+      headers: { 'X-Emby-Token': clave, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ Name: nombre, Password: contrasena }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) {
+      const texto = await r.text().catch(() => '');
+      return { ok: false, detalle: 'respondió ' + r.status + ' ' + texto.slice(0, 120) };
+    }
+    const u = await r.json();
+    return { ok: true, detalle: 'cuenta creada' + (u && u.Id ? ' (' + String(u.Id).slice(0, 8) + '…)' : '') };
+  } catch (e) {
+    return { ok: false, detalle: e.message };
+  }
+}
+
+/*
+ * Alta de un usuario recién creado en el resto del ecosistema.
+ *
+ * Solo Jellyfin necesita que se le dé de alta. l-games, l-tcg y l-notes montan
+ * la ficha ellos mismos la primera vez que alguien llega con su sesión del
+ * portal, enlazándola por el ID; adelantarse aquí duplicaría esa lógica y se
+ * arriesgaría a crearla distinta de como la crean ellos.
+ */
+async function crearEnTodos(nombre, contrasena) {
+  const solos = { ok: true, detalle: 'se crea sola al entrar por primera vez' };
+  return {
+    jellyfin: await enJellyfin(nombre, contrasena),
+    'l-games': solos,
+    'l-tcg': solos,
+    'l-notes': solos,
+  };
+}
+
 /* Devuelve el resultado por servicio. No lanza: quien llama necesita el parte
    completo para contárselo al usuario, no un error a medio camino. */
 function renombrarEnTodos(viejo, nuevo) {
@@ -138,4 +195,4 @@ function renombrarEnTodos(viejo, nuevo) {
   return partes;
 }
 
-module.exports = { renombrarEnTodos };
+module.exports = { renombrarEnTodos, crearEnTodos };

@@ -25,6 +25,16 @@ const USUARIOS_FILE = path.join(__dirname, 'data', 'usuarios.json');
 const SECRETO_FILE = process.env.SSO_KEY_FILE || '/etc/lepayimio/sso.key';
 
 const COOKIE = 'lepayimio_sesion';
+
+/*
+ * Dónde se publica la época de cada usuario para que TODOS los servicios
+ * puedan comprobar la revocación.
+ *
+ * Fichero aparte y no usuarios.json por dos motivos: ese lleva los hashes y
+ * es 0600 de www-data, y l-gym corre como el usuario lgym. Aquí no hay nada
+ * secreto -- id y un número -- así que puede leerlo cualquiera.
+ */
+const EPOCAS_FILE = process.env.SSO_EPOCH_FILE || '/var/lib/lepayimio/epocas.json';
 const HORAS_NORMAL = 12;
 const DIAS_CONFIADO = 30;
 
@@ -132,18 +142,73 @@ function siguienteId() {
   return String((usados.length ? Math.max(...usados) : 1) + 1);
 }
 
+// ── Épocas: el interruptor que invalida sesiones ─────────────────────────────
+
+/* La época vigente de alguien. Sin campo = 1, que es la de las cuentas que
+   existían antes de que esto se inventara. */
+function epocaDe(id) {
+  const u = leerUsuarios()[id];
+  return Number((u && u.epoca) || 1);
+}
+
+/* Vuelca id -> época para que la lean los demás servicios. Se escribe aparte
+   y se renombra: los otros seis procesos leen este fichero en cada petición y
+   no pueden encontrárselo a medio escribir. */
+function publicarEpocas(extra) {
+  /* Se parte de lo ya publicado y no de cero: así sobreviven las lápidas de
+     los usuarios borrados (ver borrarUsuario). Los usuarios vivos pisan ese
+     valor con el suyo, y `extra` pisa a todos. */
+  const mapa = leerEpocas() || {};
+  for (const [id, u] of Object.entries(leerUsuarios())) mapa[id] = Number(u.epoca || 1);
+  if (extra) for (const [id, e] of Object.entries(extra)) mapa[id] = Number(e);
+  try {
+    fs.mkdirSync(path.dirname(EPOCAS_FILE), { recursive: true });
+    const tmp = EPOCAS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(mapa) + '\n', { mode: 0o644 });
+    fs.renameSync(tmp, EPOCAS_FILE);
+  } catch (e) {
+    console.error('[sso] no he podido publicar las épocas:', e.message);
+  }
+}
+
+/* Sube la época: todo lo firmado antes deja de valer al instante. */
+function cerrarSesiones(id) {
+  const usuarios = leerUsuarios();
+  if (!usuarios[id]) return false;
+  usuarios[id].epoca = Number(usuarios[id].epoca || 1) + 1;
+  guardarUsuarios(usuarios);
+  publicarEpocas();
+  return true;
+}
+
 function guardarUsuarios(usuarios) {
   fs.mkdirSync(path.dirname(USUARIOS_FILE), { recursive: true });
   /* Se escribe aparte y se renombra: un corte a mitad de escritura dejaría el
      fichero de usuarios truncado y a nadie podría entrar. */
   const tmp = USUARIOS_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(usuarios, null, 2) + '\n', { mode: 0o600 });
+
+  /* Conserva el dueño que ya tenía el fichero.
+
+     Si esto lo ejecuta root -- un script de mantenimiento, una prueba desde
+     la consola -- el fichero nuevo quedaría suyo y el portal, que corre como
+     www-data, dejaría de poder leer sus propios usuarios. Y no falla de forma
+     ruidosa: leerUsuarios devuelve {}, con lo que no existe nadie, el perfil
+     sale vacío y nadie es dueño de nada. Cuesta más encontrarlo que arreglarlo. */
+  try {
+    const antes = fs.statSync(USUARIOS_FILE);
+    fs.chownSync(tmp, antes.uid, antes.gid);
+  } catch { /* la primera vez no hay fichero previo al que parecerse */ }
+
   fs.renameSync(tmp, USUARIOS_FILE);
 }
 
 /* `id` solo se pasa para el primer usuario, al que se le dio su propio nombre
-   como ID. Los demás lo reciben automáticamente. */
-function crearUsuario(nombre, contrasena, rol = 'dueño', id = null) {
+   como ID. Los demás lo reciben automáticamente.
+
+   Nace 'user': entra, usa las apps y manda en lo suyo. El 'dueño' se da a
+   mano, y es el único que toca lo que ve todo el mundo. */
+function crearUsuario(nombre, contrasena, rol = 'user', id = null) {
   const usuarios = leerUsuarios();
   if (idPorNombre(nombre)) return { ok: false, error: 'Ya hay un usuario con ese nombre.' };
   const clave = id || siguienteId();
@@ -153,8 +218,10 @@ function crearUsuario(nombre, contrasena, rol = 'dueño', id = null) {
     hash: hashear(contrasena),
     rol,
     creado: new Date().toISOString(),
+    epoca: 1,
   };
   guardarUsuarios(usuarios);
+  publicarEpocas();
   return { ok: true, id: clave };
 }
 
@@ -180,7 +247,11 @@ const perfilDe = (id) => {
     nombre: u.nombre || '',
     apellidos: u.apellidos || '',
     foto: u.foto || null,
-    rol: u.rol || 'dueño',
+    /* Por defecto el rol MAS ESTRECHO, no el mas ancho. Un registro sin
+       campo `rol` -- por ejemplo uno que venga del formato antiguo, que la
+       migracion de leerUsuarios no rellena -- se convertia en dueño solo.
+       Un campo que falta no puede regalar permisos. */
+    rol: u.rol || 'user',
   };
 };
 
@@ -208,12 +279,65 @@ function renombrarUsuario(id, nuevo) {
   return { ok: true };
 }
 
+/* Cuántos dueños quedan. Sirve para no quedarse sin ninguno, que dejaría el
+   portal sin nadie capaz de crear usuarios ni recuperar el mando. */
+function cuantosDuenos() {
+  let n = 0;
+  for (const u of Object.values(leerUsuarios())) if ((u.rol || 'user') === 'dueño') n++;
+  return n;
+}
+
+function cambiarRol(id, rol) {
+  if (rol !== 'user' && rol !== 'dueño') return { ok: false, error: 'Rol desconocido.' };
+  const usuarios = leerUsuarios();
+  const u = usuarios[id];
+  if (!u) return { ok: false, error: 'No existe ese usuario.' };
+  if ((u.rol || 'user') === rol) return { ok: true, sinCambios: true };
+  if (rol === 'user' && (u.rol || 'user') === 'dueño' && cuantosDuenos() <= 1) {
+    return { ok: false, error: 'Es el único dueño: dale el mando a otro antes de quitárselo.' };
+  }
+
+  u.rol = rol;
+  /* El rol viaja DENTRO del token, y los demás servicios lo leen de ahí. Sin
+     subir la época, a quien acaban de quitarle el mando le seguiría valiendo
+     la cookie que dice que lo tiene, hasta treinta días. */
+  u.epoca = Number(u.epoca || 1) + 1;
+  guardarUsuarios(usuarios);
+  publicarEpocas();
+  return { ok: true };
+}
+
+function borrarUsuario(id) {
+  const usuarios = leerUsuarios();
+  const u = usuarios[id];
+  if (!u) return { ok: false, error: 'No existe ese usuario.' };
+  if ((u.rol || 'user') === 'dueño' && cuantosDuenos() <= 1) {
+    return { ok: false, error: 'Es el único dueño: no puedes borrarlo.' };
+  }
+
+  /* La lápida. Al borrarlo desaparece de usuarios.json, así que sin dejar
+     rastro en el fichero de épocas verificar() no tendría con qué comparar y
+     su cookie seguiría abriendo los otros ocho sitios hasta caducar. Se
+     publica la época SUBIDA, que no coincidirá con la de ningún token suyo. */
+  const tumba = Number(u.epoca || 1) + 1;
+  delete usuarios[id];
+  guardarUsuarios(usuarios);
+  publicarEpocas({ [id]: tumba });
+  return { ok: true };
+}
+
 function cambiarContrasena(id, contrasena) {
   const usuarios = leerUsuarios();
   if (!usuarios[id]) return false;
   usuarios[id].hash = hashear(contrasena);
   usuarios[id].cambiada = new Date().toISOString();
+  /* Subir la época es lo que de verdad corta las sesiones abiertas. Antes se
+     reemitía la cookie del navegador que hacía el cambio y ya, pero el token
+     viejo seguía siendo válido en cualquier otro sitio hasta caducar -- y con
+     'confiar en este dispositivo' eso son treinta días. */
+  usuarios[id].epoca = Number(usuarios[id].epoca || 1) + 1;
   guardarUsuarios(usuarios);
+  publicarEpocas();
   return true;
 }
 
@@ -232,7 +356,9 @@ function autenticar(nombre, contrasena) {
   }
   const u = leerUsuarios()[id];
   if (!comprobar(String(contrasena || ''), u.hash)) return null;
-  return { id, nombre: u.usuario || id, rol: u.rol || 'dueño' };
+  /* 'user' por defecto, por el mismo motivo que en perfilDe: este rol viaja
+     dentro del token y lo leen todos los servicios. */
+  return { id, nombre: u.usuario || id, rol: u.rol || 'user' };
 }
 
 /* Para comprobar la contraseña de quien ya tiene sesión, que se identifica por
@@ -268,6 +394,14 @@ function verificar(token) {
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     const datos = JSON.parse(Buffer.from(cuerpo, 'base64url').toString('utf8'));
     if (!datos.exp || Date.now() > datos.exp) return null;
+
+    /* Revocación. Un token sin época es de antes de que esto existiera y se
+       trata como la 1. Si del usuario no sabemos nada, no se corta nada: ver
+       el porqué en leerEpocas. */
+    const quien = String(datos.id || datos.u || '');
+    const vigente = leerEpocas()[quien];
+    if (vigente !== undefined && Number(datos.e || 1) !== Number(vigente)) return null;
+
     return datos;
   } catch {
     return null;
@@ -290,6 +424,9 @@ function crearSesion(usuario, confiado) {
       u: usuario.nombre,
       rol: usuario.rol,
       conf: !!confiado,
+      /* La época con la que nace la sesión. Cuando la del usuario avance,
+         este token dejará de coincidir y morirá esté donde esté. */
+      e: epocaDe(usuario.id),
       exp: Date.now() + duracion,
     }),
     duracion,
@@ -310,7 +447,28 @@ const opcionesCookie = (duracion) => ({
   maxAge: duracion,
 });
 
+/*
+ * Las épocas publicadas. Se lee en cada comprobación a propósito: cachearlo
+ * haría que revocar tardase en surtir efecto, que es justo lo contrario de
+ * lo que se quiere. Son treinta bytes en la caché del sistema de ficheros.
+ *
+ * Si el fichero falta o está roto se devuelve vacío y NO se corta la sesión
+ * de nadie. Perder la revocación es malo; dejar los nueve sitios sin entrar
+ * por un fichero de treinta bytes es peor.
+ */
+function leerEpocas() {
+  try {
+    return JSON.parse(fs.readFileSync(EPOCAS_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
 const sesionDe = (req) => verificar((req.cookies || {})[COOKIE]);
+
+/* Al arrancar se republica, para que el fichero exista y esté al día aunque
+   se haya tocado usuarios.json a mano. */
+publicarEpocas();
 
 module.exports = {
   COOKIE, DIAS_CONFIADO, HORAS_NORMAL,
@@ -318,4 +476,6 @@ module.exports = {
   idPorNombre, siguienteId,
   actualizarPerfil, perfilDe, renombrarUsuario,
   crearSesion, verificar, sesionDe, opcionesCookie,
+  epocaDe, publicarEpocas, cerrarSesiones,
+  cambiarRol, borrarUsuario, cuantosDuenos,
 };
