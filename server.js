@@ -223,6 +223,7 @@ const esc = (value) =>
  */
 const ICONOS = {
   pesa: 'M2 10.6h1.7v2.8H2zM4.5 8.4h2.7v7.2H4.5zM8 10.6h8v2.8H8zM16.8 8.4h2.7v7.2h-2.7zM20.3 10.6H22v2.8h-1.7z',
+  tareas: 'M3.2 6.1 4.6 4.7 6 6.1 9.1 3l1.4 1.4L6 8.9zm8.8-1.1h9v2h-9zm-8.8 7.1 1.4-1.4L6 12.1 9.1 9l1.4 1.4L6 14.9zm8.8-1.1h9v2h-9zm-8.8 7.1 1.4-1.4L6 18.1 9.1 15l1.4 1.4L6 20.9zm8.8-1.1h9v2h-9z',
   notas: 'M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8.5 11h7v1.6h-7V11zm0 3.4h7V16h-7v-1.6zm0 3.4h4.5v1.6H8.5v-1.6z',
   mando: 'M7.5 7h9a5.5 5.5 0 015.46 6.2l-.5 3.9A2.9 2.9 0 0118.6 19c-.9 0-1.7-.45-2.2-1.2L15.2 16H8.8l-1.2 1.8c-.5.75-1.3 1.2-2.2 1.2a2.9 2.9 0 01-2.86-2.9l-.5-3.9A5.5 5.5 0 017.5 7zm-.6 3v1.4H5.5v1.5h1.4V15h1.5v-2.1h1.4v-1.5H8.4V10H6.9zm8.35.6a1.05 1.05 0 100 2.1 1.05 1.05 0 000-2.1zm2.4 2.4a1.05 1.05 0 100 2.1 1.05 1.05 0 000-2.1z',
   cartas: 'M8.4 3.2l7.2 1.9a1.6 1.6 0 011.14 1.96l-3.1 11.6a1.6 1.6 0 01-1.96 1.14L4.5 17.9a1.6 1.6 0 01-1.14-1.96l3.1-11.6A1.6 1.6 0 018.4 3.2zm9.55 2.1l1.85.5A1.9 1.9 0 0121.15 8l-2.9 10.85a1.9 1.9 0 01-2.33 1.35l-.62-.17 2.65-9.9a3.1 3.1 0 00-2.2-3.8l.2-1.03z',
@@ -238,6 +239,8 @@ const ICONOS = {
   /* Documentos: una hoja con su esquina doblada y renglones. */
   documentos: 'M6.5 2h7.2L19 7.3V20a2 2 0 01-2 2H6.5a2 2 0 01-2-2V4a2 2 0 012-2zm6.6 1.6v4.2h4.1l-4.1-4.2zM7.6 11h8.8v1.6H7.6V11zm0 3.5h8.8v1.6H7.6v-1.6zm0 3.5h5.6v1.6H7.6V18z',
   /* Archivos: cajones apilados, que es lo que es: cosas guardadas por cajas. */
+  agenda: 'M7.5 1.8h1.7V4H7.5V1.8zm7.3 0h1.7V4h-1.7V1.8zM4 4h3.5v1.4h1.7V4h5.6v1.4h1.7V4H20a2 2 0 012 2v13a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zm-1.5 5.4V19a.5.5 0 00.5.5h16a.5.5 0 00.5-.5V9.4h-17zm4 2.2h2.4V14H6.5v-2.4zm4.3 0h2.4V14h-2.4v-2.4zm4.3 0h2.4V14h-2.4v-2.4zM6.5 15.6h2.4V18H6.5v-2.4zm4.3 0h2.4V18h-2.4v-2.4z',
+  correo: 'M3 5.5h18a1.5 1.5 0 011.5 1.5v10a1.5 1.5 0 01-1.5 1.5H3A1.5 1.5 0 011.5 17V7A1.5 1.5 0 013 5.5zm.7 1.9l8.3 5.6 8.3-5.6H3.7z',
   archivos: 'M3.2 4.4h17.6a1.2 1.2 0 011.2 1.2v3.2a1.2 1.2 0 01-1.2 1.2H3.2A1.2 1.2 0 012 8.8V5.6a1.2 1.2 0 011.2-1.2zm6 1.9v1.8h5.6V6.3H9.2zM3.2 13.9h17.6a1.2 1.2 0 011.2 1.2v3.3a1.2 1.2 0 01-1.2 1.2H3.2A1.2 1.2 0 012 18.4v-3.3a1.2 1.2 0 011.2-1.2zm6 1.9v1.9h5.6v-1.9H9.2z',
 };
 
@@ -266,6 +269,8 @@ const COLORES = {
   /* Verde para los documentos: en la rejilla ya hay azul, violeta, carmin,
      cielo y ambar, y hacia falta algo que no se confundiera con ninguno. */
   hoja:    ['#5fd39a', '#1f7a52'],
+  turquesa: ['#5de0d0', '#0e8f86'],
+  menta: ['#7ef0c0', '#159c68'],
 };
 
 const iconoDe = (nombre) => ICONOS[nombre] || ICONOS.carpeta;
@@ -328,6 +333,10 @@ function renderLogin(fondo, error, usuario, volver) {
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="${fondo && fondo.claro ? '#cfe6f7' : '#1b1f3b'}">
   <link rel="stylesheet" href="/styles.css?v=${versionEstaticos()}">
+  <!-- Capa de acabado compartida con el resto de lepayimio. Va la última a
+       propósito: solo añade, y para añadir hay que llegar después. -->
+  <link rel="stylesheet" href="/mejoras-portal.css?v=${versionDe('mejoras-portal.css')}">
+  <script src="/mejoras.js?v=${versionDe('mejoras.js')}" defer></script>
 </head>
 <body class="${clases.join(' ')}">
   <main class="login">
@@ -639,6 +648,10 @@ function renderPage(entries, clima, ajustes, fotos, entrando, perfil) {
   <meta name="description" content="Índice de servicios de lepayimio.es">
   <meta name="theme-color" content="${fondo && fondo.claro ? '#cfe6f7' : '#1b1f3b'}">
   ${fondo ? `<link rel="preload" as="image" href="${esc(fondo.url)}">\n  ` : ''}<link rel="stylesheet" href="/styles.css?v=${versionEstaticos()}">
+  <!-- Capa de acabado compartida con el resto de lepayimio. Va la última a
+       propósito: solo añade, y para añadir hay que llegar después. -->
+  <link rel="stylesheet" href="/mejoras-portal.css?v=${versionDe('mejoras-portal.css')}">
+  <script src="/mejoras.js?v=${versionDe('mejoras.js')}" defer></script>
   ${fondo ? `<script src="/agua.js?v=${versionDe('agua.js')}" defer></script>
   <script src="/kirbo.js?v=${versionDe('kirbo.js')}" defer></script>` : ''}
 </head>
@@ -1562,6 +1575,24 @@ app.post('/api/usuarios/borrar', soloDueno, (req, res) => {
   res.json({ ok: true });
 });
 
+/*
+ * Qué entradas ve cada quien.
+ *
+ * Una entrada puede pedir un rol con "rol": "dueño" en entries.json. Sin ese
+ * campo la ve todo el mundo, y ese valor por defecto no es pereza: las once
+ * entradas que ya había no lo llevan, y si la ausencia significara "para
+ * nadie" el portal se quedaría vacío para todos al desplegar esto.
+ *
+ * Y una advertencia para quien lea esto dentro de un año: ESCONDER NO ES
+ * PROTEGER. Esto solo quita la ficha de la rejilla; quien sepa la dirección
+ * puede teclearla igual. Quien tiene que negarse es el servicio de destino, y
+ * PomboMail lo hace comprobando este mismo rol en su propio servidor.
+ */
+function visiblesPara(entries, perfil) {
+  const rol = (perfil && perfil.rol) || 'user';
+  return entries.filter((e) => !e.rol || e.rol === rol);
+}
+
 app.get('/', async (req, res) => {
   // no-cache, no "sin cabecera": el índice debe reflejar al instante los
   // cambios en entries.json, pero con ETag se resuelve en un 304 de 0 bytes.
@@ -1570,10 +1601,13 @@ app.get('/', async (req, res) => {
   /* tiempo() ya trae su propia caché y nunca lanza, así que esperarlo aquí no
      cuesta una llamada por visita ni puede tumbar la portada. */
   const clima = await tiempo(ajustes.clima);
+  /* El perfil se saca a su propia variable porque ahora hace dos cosas: pintar
+     el menú de arriba y decidir qué fichas se pintan debajo. */
+  const perfil = auth.perfilDe(idDeSesion(req)) ||
+    { id: idDeSesion(req), usuario: auth.sesionDe(req).u, nombre: '', apellidos: '', foto: null };
   res.type('html').send(
-    renderPage(loadEntries(), clima, ajustes, listarFotos(), req.query.entrando === '1',
-      auth.perfilDe(idDeSesion(req)) ||
-        { id: idDeSesion(req), usuario: auth.sesionDe(req).u, nombre: '', apellidos: '', foto: null })
+    renderPage(visiblesPara(loadEntries(), perfil), clima, ajustes, listarFotos(),
+      req.query.entrando === '1', perfil)
   );
 });
 
