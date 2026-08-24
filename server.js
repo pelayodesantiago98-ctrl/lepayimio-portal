@@ -222,6 +222,9 @@ const esc = (value) =>
  * el color del icono sin más.
  */
 const ICONOS = {
+  /* Chispa: la de "se me ha ocurrido algo". Dos estrellas de cuatro puntas
+     con los brazos hacia dentro, la grande y una pequena detras. */
+  chispa: 'M10 1.5C10 6.6 6.6 10 1.5 10 6.6 10 10 13.4 10 18.5 10 13.4 13.4 10 18.5 10 13.4 10 10 6.6 10 1.5zM18.5 14.5c0 2.2-1.8 4-4 4 2.2 0 4 1.8 4 4 0-2.2 1.8-4 4-4-2.2 0-4-1.8-4-4z',
   pesa: 'M2 10.6h1.7v2.8H2zM4.5 8.4h2.7v7.2H4.5zM8 10.6h8v2.8H8zM16.8 8.4h2.7v7.2h-2.7zM20.3 10.6H22v2.8h-1.7z',
   tareas: 'M3.2 6.1 4.6 4.7 6 6.1 9.1 3l1.4 1.4L6 8.9zm8.8-1.1h9v2h-9zm-8.8 7.1 1.4-1.4L6 12.1 9.1 9l1.4 1.4L6 14.9zm8.8-1.1h9v2h-9zm-8.8 7.1 1.4-1.4L6 18.1 9.1 15l1.4 1.4L6 20.9zm8.8-1.1h9v2h-9z',
   notas: 'M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8.5 11h7v1.6h-7V11zm0 3.4h7V16h-7v-1.6zm0 3.4h4.5v1.6H8.5v-1.6z',
