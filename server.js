@@ -15,6 +15,7 @@ const path = require('path');
 const { tiempo } = require('./clima');
 const auth = require('./auth');
 const propagar = require('./propagar');
+const terminal = require('./lib/terminal');
 
 const app = express();
 
@@ -225,6 +226,9 @@ const ICONOS = {
   /* Chispa: la de "se me ha ocurrido algo". Dos estrellas de cuatro puntas
      con los brazos hacia dentro, la grande y una pequena detras. */
   chispa: 'M10 1.5C10 6.6 6.6 10 1.5 10 6.6 10 10 13.4 10 18.5 10 13.4 13.4 10 18.5 10 13.4 10 10 6.6 10 1.5zM18.5 14.5c0 2.2-1.8 4-4 4 2.2 0 4 1.8 4 4 0-2.2 1.8-4 4-4-2.2 0-4-1.8-4-4z',
+  /* Olla: tapa con pomo, cuerpo y dos asas. Sin vapor a proposito — a 24 px
+     los trazos finos del vapor se emborronan y el icono deja de leerse. */
+  olla: 'M12 3.2a1.3 1.3 0 110 2.6 1.3 1.3 0 010-2.6zM3 6.4h18v2.2H3V6.4zM5 9.8h14V18a2.5 2.5 0 01-2.5 2.5h-9A2.5 2.5 0 015 18V9.8zm14.4 1.2h1.8a1 1 0 010 2h-1.8v-2zm-14.8 0H2.8a1 1 0 000 2h1.8v-2z',
   pesa: 'M2 10.6h1.7v2.8H2zM4.5 8.4h2.7v7.2H4.5zM8 10.6h8v2.8H8zM16.8 8.4h2.7v7.2h-2.7zM20.3 10.6H22v2.8h-1.7z',
   tareas: 'M3.2 6.1 4.6 4.7 6 6.1 9.1 3l1.4 1.4L6 8.9zm8.8-1.1h9v2h-9zm-8.8 7.1 1.4-1.4L6 12.1 9.1 9l1.4 1.4L6 14.9zm8.8-1.1h9v2h-9zm-8.8 7.1 1.4-1.4L6 18.1 9.1 15l1.4 1.4L6 20.9zm8.8-1.1h9v2h-9z',
   notas: 'M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8.5 11h7v1.6h-7V11zm0 3.4h7V16h-7v-1.6zm0 3.4h4.5v1.6H8.5v-1.6z',
@@ -236,6 +240,8 @@ const ICONOS = {
      dos sentidos y conviene que se lean como pareja. */
   bajar: 'M12 15.2l-5.5-5.5h3.6V3.5h3.8v6.2h3.6L12 15.2zM4.5 16.4h15v3.1a1.5 1.5 0 01-1.5 1.5H6a1.5 1.5 0 01-1.5-1.5v-3.1z',
   carpeta: 'M3 5.5h6.2l1.8 2.1h10V19a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 19V5.5z',
+  /* Terminal: un chevron `>` y un cursor (bloque) como en una shell. */
+  terminal: 'M3.2 7.4 7.6 12 3.2 16.4 4.6 17.8l5.8-5.8-5.8-5.8zM13 17h8v2h-8z',
   /* Fotos: la montana y el sol dentro del marco, que es como se dibuja una
      galeria en todas partes desde hace treinta anos. */
   fotos: 'M3.5 4.5h17A1.5 1.5 0 0122 6v12a1.5 1.5 0 01-1.5 1.5h-17A1.5 1.5 0 012 18V6a1.5 1.5 0 011.5-1.5zm13 3.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zM3.6 17.9h16.8v-2.3l-4.7-4.4-4.6 4.3-2.6-2.2-4.9 4.1v.5z',
@@ -303,7 +309,15 @@ function loadEntries() {
     const mtime = fs.statSync(ENTRIES_FILE).mtimeMs;
     if (cacheEntradas && cacheEntradas.mtime === mtime) return cacheEntradas.entries;
     const parsed = JSON.parse(fs.readFileSync(ENTRIES_FILE, 'utf8'));
-    const entries = Array.isArray(parsed) ? parsed : [];
+    // "oculto": true saca la tarjeta del portal sin perder la entrada.
+    //
+    // Se filtra aqui y no al pintar porque asi la entrada oculta
+    // desaparece para todo el mundo a la vez -- rejilla, dock y el
+    // recuento de /salud -- en vez de tener que acordarse en cada sitio.
+    // El servicio de detras sigue en pie y su direccion sigue
+    // funcionando: esto solo quita el acceso desde la portada. Para
+    // volver a verla, se quita el campo y se recarga.
+    const entries = (Array.isArray(parsed) ? parsed : []).filter((e) => !e.oculto);
     cacheEntradas = { mtime, entries };
     return entries;
   } catch (err) {
@@ -401,8 +415,15 @@ function renderApp(entry, indice) {
    * llegaba nunca a quien ya lo tuviera guardado: seguía viendo el anterior
    * por mucho que en el servidor hubiera otro.
    */
+  // Si la entrada trae imagen_ajustada, la imagen ocupa el 100% del icono
+  // (en vez del 78% por defecto del CSS). Sirve para imagenes cuadradas o
+  // composiciones que ya llenan todo el espacio y no necesitan el aire del
+  // degradado del fondo del icono.
+  const imgStyle = entry.imagen_ajustada
+    ? ' style="width:100%;height:100%;object-fit:cover"'
+    : '';
   const dentro = entry.imagen
-    ? `<img src="/iconos/${esc(entry.imagen)}?v=${versionIcono(entry.imagen)}" alt="" decoding="async" loading="eager">`
+    ? `<img src="/iconos/${esc(entry.imagen)}?v=${versionIcono(entry.imagen)}" alt="" decoding="async" loading="eager"${imgStyle}>`
     : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconoDe(entry.icon)}"/></svg>`;
 
   /* --i es el turno de cada app al aparecer: el CSS lo multiplica por unos
@@ -1858,6 +1879,42 @@ app.get('/api/clima', async (req, res) => {
 });
 
 
+/*
+ * ── Terminal del VPS ──────────────────────────────────────────────────
+ *
+ * Pagina con xterm.js que conecta por WebSocket a /terminal/ws. En el
+ * servidor, lib/terminal.js valida la sesion (solo dueno) y abre un PTY
+ * con bash -l. Cada conexion es un proceso independiente.
+ *
+ * El HTML lleva version (?v=) en los estaticos para que un cambio en la
+ * hoja o en el JS se vea sin tener que vaciar cache.
+ */
+app.get('/terminal', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const v = versionEstaticos();
+  res.type('html').send(`<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Terminal — lepayimio.es</title>
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css?v=${v}">
+  <link rel="stylesheet" href="/terminal.css?v=${v}">
+</head>
+<body class="terminal-pagina">
+  <header>
+    <a href="/" class="volver">‹ inicio</a>
+    <h1>Terminal <small>opencode disponible en el PATH</small></h1>
+    <button id="reconectar" type="button" class="btn-suave" hidden>Reconectar</button>
+  </header>
+  <div id="terminal" class="terminal-wrap"></div>
+  <script src="/vendor/xterm/xterm.js?v=${v}"></script>
+  <script src="/vendor/xterm/xterm-addon-fit.js?v=${v}"></script>
+  <script src="/terminal.js?v=${v}"></script>
+</body>
+</html>`);
+});
+
 app.use((req, res) => {
   res.status(404).type('html').send(
     `<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -1869,6 +1926,7 @@ app.use((req, res) => {
   );
 });
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`Índice escuchando en http://${HOST}:${PORT}`);
 });
+terminal.instalar(server);

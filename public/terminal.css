@@ -1,0 +1,83 @@
+/*
+ * Página de la terminal del portal.
+ *
+ * xterm.js ocupa todo el alto disponible y se redimensiona con la ventana.
+ * El wrapper (#terminal) es lo que mide el addon-fit para calcular cols/rows,
+ * de modo que un cambio de tamaño del navegador (rotación de tablet, etc.) se
+ * traduce en una nueva geometría que mandamos al servidor, que a su vez la
+ * aplica al PTY con proc.resize.
+ */
+
+.terminal-pagina {
+  margin: 0;
+  min-height: 100vh;
+  background: #0b0b10;
+  color: #e8e8ee;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-pagina > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #1f1f29;
+  background: #0e0e15;
+}
+
+.terminal-pagina .volver {
+  color: #8a8a99;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.terminal-pagina .volver:hover { background: #1a1a24; color: #fff; }
+
+.terminal-pagina h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.terminal-pagina h1 small {
+  color: #8a8a99;
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.btn-suave {
+  background: transparent;
+  border: 1px solid #2a2a36;
+  color: #c8c8d0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.btn-suave:hover { background: #1a1a24; color: #fff; }
+
+/* El contenedor que envuelve a xterm. Ocupa todo el alto restante y deja que
+   xterm se estire. */
+.terminal-wrap {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  background: #0b0b10;
+  overflow: hidden;
+}
+
+/* xterm monta su DOM dentro de .terminal-wrap; este selector cubre el canvas
+   y el textarea que usa para entrada. */
+.terminal-wrap .xterm,
+.terminal-wrap .xterm-viewport,
+.terminal-wrap .xterm-screen {
+  height: 100%;
+  width: 100%;
+}

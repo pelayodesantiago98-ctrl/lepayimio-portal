@@ -29,3 +29,13 @@ public/perfil/
 *.antes-*
 *.pre-*
 *.pre-*.bak
+
+# Estado/credenciales locales de la terminal web (opencode) -- nunca a git.
+.local/
+.shellhome/
+*.log
+# Backups puntuales (convencion .pre-<cosa>.bak)
+*.bak
+*.bak-*
+*.pre-*.bak
+*.antes-*

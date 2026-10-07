@@ -455,10 +455,19 @@ body.fondo-claro .widget-clima { text-shadow: none; }
    */
   object-fit: contain;
   /*
-   * Nada de border-radius ni box-shadow: eso valía cuando la imagen era una
-   * foto rectangular y necesitaba parecer una miniatura. Sin fondo, un
-   * recuadro se vería flotando alrededor del dibujo. La sombra va con
-   * drop-shadow, que sigue la silueta real y no la caja.
+   * border-radius: inherit para recortar la imagen al mismo squircle que el
+   * boton. En los iconos con aire (dibujo al 78% con margen transparente) no
+   * se nota: las esquinas de la imagen ya caen fuera del motivo. En los de
+   * imagen a sangre completa (imagen_ajustada, al 100% con object-fit:cover)
+   * es lo que redondea las esquinas. El overflow:hidden del contenedor deberia
+   * bastar, pero Safari deja de recortar en cuanto el hijo lleva un filter —y
+   * este lo lleva, ver abajo—, asi que sin esto las esquinas salian picudas
+   * justo en el movil, que es donde mas se usa.
+   */
+  border-radius: inherit;
+  /*
+   * La sombra va con drop-shadow y no con box-shadow: sigue la silueta real
+   * del dibujo recortado, no la caja.
    */
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
 }
